@@ -104,6 +104,26 @@ describe("builder — bundled ERC-20 via trustedTokens", () => {
     expect(built.data).toBe("0xa9059cbb" + padAddr(ALICE) + padInt(1_000_000n));
   });
 
+  it("gives a token tagged erc2612 the ERC-20 input models", async () => {
+    const erc20 = await getCalldataInputModels(
+      CHAIN_ID,
+      TOKEN,
+      opts(TRUSTED_ERC20),
+    );
+    const erc2612 = await getCalldataInputModels(
+      CHAIN_ID,
+      TOKEN,
+      opts({ [CHAIN_ID]: { [TOKEN.toLowerCase()]: "erc2612" } }),
+    );
+
+    assert(erc2612.models);
+    expect(erc2612.models.map((m) => m.selector)).toEqual([
+      "0xa9059cbb",
+      "0x095ea7b3",
+    ]);
+    expect(erc2612).toEqual(erc20);
+  });
+
   it("returns NO_DESCRIPTOR when the token is not trusted", async () => {
     const result = await getCalldataInputModels(CHAIN_ID, TOKEN, opts({}));
     expect(result).toEqual({

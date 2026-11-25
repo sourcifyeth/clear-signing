@@ -186,19 +186,24 @@ export async function resolveTypedDataDescriptor(
   }
 
   const resolver = await createResolver(options);
+  const entries =
+    resolver.index.typedDataIndex[
+      `eip155:${chainId}:${normalizeAddress(verifyingContract)}`
+    ]?.[typedData.primaryType];
+  const isTrustedPermitToken =
+    lookupTrustedToken(options?.trustedTokens, chainId, verifyingContract) ===
+    "erc2612";
+  if (!entries?.length && !isTrustedPermitToken) {
+    return noDescriptorWarning(chainId, verifyingContract);
+  }
+
   const encodeTypeStr = typedData.types
     ? computeEncodeType(typedData.primaryType, typedData.types)
     : undefined;
   if (!encodeTypeStr) return noDescriptorWarning(chainId, verifyingContract);
 
-  const byPrimaryType =
-    resolver.index.typedDataIndex[
-      `eip155:${chainId}:${normalizeAddress(verifyingContract)}`
-    ];
   const hash = bytesToHex(keccak256(utf8ToBytes(encodeTypeStr)));
-  const match = byPrimaryType?.[typedData.primaryType]?.find((e) =>
-    e.encodeTypeHashes.includes(hash),
-  );
+  const match = entries?.find((e) => e.encodeTypeHashes.includes(hash));
   if (match) {
     const resolved = await resolveWithIncludes(resolver, match.path);
     return applyAttestationPolicy(
@@ -211,11 +216,7 @@ export async function resolveTypedDataDescriptor(
   }
 
   // No registry descriptor. Check if a trusted ERC-2612 token matches.
-  if (
-    encodeTypeStr === ERC2612_PERMIT_ENCODE_TYPE &&
-    lookupTrustedToken(options?.trustedTokens, chainId, verifyingContract) ===
-      "erc2612"
-  ) {
+  if (isTrustedPermitToken && encodeTypeStr === ERC2612_PERMIT_ENCODE_TYPE) {
     return {
       descriptor: buildBundledPermitDescriptor(
         chainId,

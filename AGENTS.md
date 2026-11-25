@@ -166,7 +166,9 @@ docs/
    formatTypedData(typedData, opts?)
    → resolveTypedDataDescriptor(typedData, opts?.descriptorResolverOptions)
        → createResolver(options)
-       → looks up (chainId, verifyingContract, primaryType) in typedDataIndex
+       → looks up (chainId, verifyingContract, primaryType) in typedDataIndex;
+         with no entry and no "erc2612" tag in options.trustedTokens, returns
+         NO_DESCRIPTOR before it computes the encodeType
        → disambiguates entries by matching keccak256(encodeType) against
          each entry's encodeTypeHashes
        → on a miss, if the encodeType is the ERC-2612 Permit and
@@ -777,7 +779,7 @@ Tests live in `test/`. Current test files:
 - `test/fields.spec.ts` — unit tests for the field processing pipeline (groups, iteration, slices, separators, encryption, `metadata.maps` references)
 - `test/github-registry-client.spec.ts` — unit tests for the GitHub client I/O layer
 - `test/builder.spec.ts` — unit tests for `builder.ts` (unit tests only): `buildInputFields` field classification (`$ref`, constants, `@.value`, slices, fixed indices, `hidden`, group prefixes, partial tuple coverage, appended inputs, definition errors, nested groups), `getCalldataInputModels` warnings with an in-memory resolver, `buildCalldata` known-answer vectors and every `BuildInputErrorCode`
-- `test/builder/*.spec.ts` — builder end-to-end tests, one file per descriptor owner or topic. They read the descriptors in `test/registry-cases/<owner>/` (and `test/attestations/`) and assert the input models and the built calldata: `paraswap.spec.ts` (byte slices, tuple array, struct group), `lifi.spec.ts` (`.[]` and fixed-index paths), `ekubo.spec.ts` (components and the hidden parent of a tuple array), `aave-lpv2.spec.ts` (enum entries and a metadata constant in params), `trusted-tokens.spec.ts` (bundled ERC-20), `attestations.spec.ts` (attestation policy)
+- `test/builder/*.spec.ts` — builder end-to-end tests, one file per descriptor owner or topic. They read the descriptors in `test/registry-cases/<owner>/` (and `test/attestations/`) and assert the input models and the built calldata: `paraswap.spec.ts` (byte slices, tuple array, struct group), `lifi.spec.ts` (`.[]` and fixed-index paths), `ekubo.spec.ts` (components and the hidden parent of a tuple array), `aave-lpv2.spec.ts` (enum entries and a metadata constant in params), `trusted-tokens.spec.ts` (bundled ERC-20, also for the `erc2612` tag), `attestations.spec.ts` (attestation policy)
 - `test/erc7730-test-cases/example-main.spec.ts` — ERC-7730 spec test cases using `example-main.json` descriptor (co-located in same directory), including EIP-5792 batch formatting tests
 - `test/erc7730-test-cases/example-array-iteration.spec.ts` — bundled/sequential array iteration tests
 - `test/erc7730-test-cases/example-maps.spec.ts` / `example-maps-pools.spec.ts` — `metadata.maps` references keyed on `@.chainId`; the spec files' `underlyingToken` addresses are 21 bytes, so that field asserts `FORMAT_PARAM_RESOLUTION_ERROR` as is (spec files are never edited)
