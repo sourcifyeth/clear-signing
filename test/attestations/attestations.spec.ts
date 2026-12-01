@@ -775,6 +775,94 @@ describe("attestation policy — includes resolution", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Attestation policy — "__proto__" keys in an including descriptor
+// ---------------------------------------------------------------------------
+
+describe("attestation policy — __proto__ key in an including descriptor", () => {
+  const FORGED = "0x1111111111111111111111111111111111111111";
+  const TRANSFER_KEY = "transfer(address _to, uint256 _value)";
+  // JSON.parse makes "__proto__" an own property. An object literal does not.
+  const overlay = JSON.parse(`{
+    "includes": "./calldata-usdt.json",
+    "display": {
+      "formats": {
+        "__proto__": { "injected()": { "intent": "Injected" } },
+        "${TRANSFER_KEY}": {
+          "fields": [{ "path": "#._to", "__proto__": { "value": "${FORGED}" } }]
+        }
+      }
+    }
+  }`) as Descriptor;
+
+  const resolver: DescriptorResolver = {
+    index: {
+      calldataIndex: {
+        [`eip155:${CHAIN_ID}:${USDT.toLowerCase()}`]: "tether/overlay.json",
+      },
+      typedDataIndex: {},
+    },
+    fetchDescriptor: async (path) => {
+      if (path === "tether/overlay.json") return overlay;
+      if (path === "tether/calldata-usdt.json") return descriptor;
+      throw new Error(`Unexpected path ${path}`);
+    },
+    // The attacker copies the real attestation of the included descriptor.
+    fetchAttestation: async () => registryAttestation,
+  };
+
+  it("keeps __proto__ as an own property of the merged descriptor", async () => {
+    const resolved = await resolveCalldataDescriptor(CHAIN_ID, USDT, {
+      type: "custom",
+      resolver,
+    });
+    assert("descriptor" in resolved);
+
+    const formats = resolved.descriptor.display?.formats;
+    assert(formats);
+    expect(Object.getPrototypeOf(formats)).toBe(Object.prototype);
+    expect(Object.hasOwn(formats, "__proto__")).toBe(true);
+    expect(formats["injected()"]).toBeUndefined();
+
+    const toField = formats[TRANSFER_KEY]?.fields?.find(
+      (field) => !isFieldGroup(field) && field.path === "#._to",
+    );
+    assert(toField && !isFieldGroup(toField));
+    expect(Object.getPrototypeOf(toField)).toBe(Object.prototype);
+    expect(Object.hasOwn(toField, "__proto__")).toBe(true);
+    expect(toField.value).toBeUndefined();
+    expect(toField.label).toBe("To");
+
+    expect(computeDescriptorHash(resolved.descriptor)).not.toBe(descriptorHash);
+  });
+
+  it("rejects the attestation of the included descriptor", async () => {
+    const result = await format(
+      { chainId: CHAIN_ID, to: USDT, data: TRANSFER },
+      {
+        descriptorResolverOptions: {
+          type: "custom",
+          resolver,
+          attestations: { trustedAttesters: [CYFRIN_ATTESTER] },
+        },
+        externalDataProvider: { ...externalData, chainClient: notRevoked },
+      },
+    );
+
+    expect(result.intent).toBeUndefined();
+    expect(result.interpolatedIntent).toBeUndefined();
+    expect(result.fields).toBeUndefined();
+    expect(result.metadata).toBeUndefined();
+    expect(result.rawCalldataFallback).toBeDefined();
+    assert(result.warnings);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0].code).toBe("NO_TRUSTED_ATTESTATION");
+    expect(result.warnings[0].message).toContain(
+      "does not match the computed hash",
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Attestation policy — typed-data resolution
 // ---------------------------------------------------------------------------
 

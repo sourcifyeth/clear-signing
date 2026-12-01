@@ -377,10 +377,7 @@ export function mergeDescriptors(
         included.display as Record<string, unknown>,
       );
     } else {
-      result[key] =
-        isObject(value) && isObject(result[key])
-          ? deepMerge(value, result[key] as Record<string, unknown>)
-          : value;
+      mergeKey(result, key, value);
     }
   }
 
@@ -400,10 +397,7 @@ function mergeDisplaySection(
         included.formats as Record<string, unknown>,
       );
     } else {
-      result[key] =
-        isObject(value) && isObject(result[key])
-          ? deepMerge(value, result[key] as Record<string, unknown>)
-          : value;
+      mergeKey(result, key, value);
     }
   }
 
@@ -417,15 +411,14 @@ function mergeFormats(
   const result: Record<string, unknown> = { ...included };
 
   for (const [selector, format] of Object.entries(including)) {
-    const includedFormat = included[selector];
-    if (isObject(format) && isObject(includedFormat)) {
-      result[selector] = mergeFormatEntry(
-        format as Record<string, unknown>,
-        includedFormat as Record<string, unknown>,
-      );
-    } else {
-      result[selector] = format;
-    }
+    const includedFormat = getOwn(included, selector);
+    setOwn(
+      result,
+      selector,
+      isObject(format) && isObject(includedFormat)
+        ? mergeFormatEntry(format, includedFormat)
+        : format,
+    );
   }
 
   return result;
@@ -448,10 +441,7 @@ function mergeFormatEntry(
         included.fields as Record<string, unknown>[],
       );
     } else {
-      result[key] =
-        isObject(value) && isObject(result[key])
-          ? deepMerge(value, result[key] as Record<string, unknown>)
-          : value;
+      mergeKey(result, key, value);
     }
   }
 
@@ -464,12 +454,42 @@ function deepMerge(
 ): Record<string, unknown> {
   const result: Record<string, unknown> = { ...included };
   for (const [key, value] of Object.entries(including)) {
-    result[key] =
-      isObject(value) && isObject(result[key])
-        ? deepMerge(value, result[key] as Record<string, unknown>)
-        : value;
+    mergeKey(result, key, value);
   }
   return result;
+}
+
+function mergeKey(
+  result: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): void {
+  const existing = getOwn(result, key);
+  setOwn(
+    result,
+    key,
+    isObject(value) && isObject(existing) ? deepMerge(value, existing) : value,
+  );
+}
+
+// Descriptor keys come from untrusted JSON. An assignment to the key
+// "__proto__" changes the prototype of the object. The descriptor hash does
+// not include inherited properties, but the formatter reads them.
+function getOwn(object: Record<string, unknown>, key: string): unknown {
+  return Object.hasOwn(object, key) ? object[key] : undefined;
+}
+
+function setOwn(
+  object: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): void {
+  Object.defineProperty(object, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
 }
 
 function mergeFields(

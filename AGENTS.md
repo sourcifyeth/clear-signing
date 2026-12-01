@@ -382,6 +382,12 @@ The merge is implemented in `mergeDescriptors(including, included)` (internal to
 - **General keys:** the including descriptor's value wins; nested objects are deep-merged recursively.
 - **`display.formats[*].fields` arrays:** merged by `path` value — fields from the including descriptor override matching entries in the included descriptor, and new `path` values are appended.
 - **`includes` key:** dropped from the merged result.
+- **Own properties only:** descriptor keys come from untrusted JSON, so every merge
+  step reads and writes through `getOwn` / `setOwn` (never `result[key] = value`). A
+  JSON-parsed `"__proto__"` key would otherwise set the prototype of the merged
+  object: `computeDescriptorHash` hashes own properties only, while the formatter
+  reads inherited ones, so an attestation over the included descriptor would still
+  pass. With `setOwn` the key stays an own property and is part of the hash.
 
 Include path resolution uses `new URL(relative, base)` in the resolver.
 
