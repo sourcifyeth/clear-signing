@@ -29,6 +29,7 @@ import type {
   AttestationOptions,
   ChainClient,
   Descriptor,
+  DescriptorFieldFormat,
   DescriptorResolver,
   DisplayModel,
   ExternalDataProvider,
@@ -823,10 +824,10 @@ describe("attestation policy — __proto__ key in an including descriptor", () =
     expect(Object.hasOwn(formats, "__proto__")).toBe(true);
     expect(formats["injected()"]).toBeUndefined();
 
-    const toField = formats[TRANSFER_KEY]?.fields?.find(
-      (field) => !isFieldGroup(field) && field.path === "#._to",
-    );
-    assert(toField && !isFieldGroup(toField));
+    const toField: DescriptorFieldFormat | undefined = formats[
+      TRANSFER_KEY
+    ]?.fields?.find((field) => field.path === "#._to");
+    assert(toField);
     expect(Object.getPrototypeOf(toField)).toBe(Object.prototype);
     expect(Object.hasOwn(toField, "__proto__")).toBe(true);
     expect(toField.value).toBeUndefined();
