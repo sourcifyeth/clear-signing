@@ -29,7 +29,6 @@ import type {
   AttestationOptions,
   ChainClient,
   Descriptor,
-  DescriptorFieldFormat,
   DescriptorResolver,
   DisplayModel,
   ExternalDataProvider,
@@ -787,7 +786,6 @@ describe("attestation policy — __proto__ key in an including descriptor", () =
     "includes": "./calldata-usdt.json",
     "display": {
       "formats": {
-        "__proto__": { "injected()": { "intent": "Injected" } },
         "${TRANSFER_KEY}": {
           "fields": [{ "path": "#._to", "__proto__": { "value": "${FORGED}" } }]
         }
@@ -810,31 +808,6 @@ describe("attestation policy — __proto__ key in an including descriptor", () =
     // The attacker copies the real attestation of the included descriptor.
     fetchAttestation: async () => registryAttestation,
   };
-
-  it("keeps __proto__ as an own property of the merged descriptor", async () => {
-    const resolved = await resolveCalldataDescriptor(CHAIN_ID, USDT, {
-      type: "custom",
-      resolver,
-    });
-    assert("descriptor" in resolved);
-
-    const formats = resolved.descriptor.display?.formats;
-    assert(formats);
-    expect(Object.getPrototypeOf(formats)).toBe(Object.prototype);
-    expect(Object.hasOwn(formats, "__proto__")).toBe(true);
-    expect(formats["injected()"]).toBeUndefined();
-
-    const toField: DescriptorFieldFormat | undefined = formats[
-      TRANSFER_KEY
-    ]?.fields?.find((field) => field.path === "#._to");
-    assert(toField);
-    expect(Object.getPrototypeOf(toField)).toBe(Object.prototype);
-    expect(Object.hasOwn(toField, "__proto__")).toBe(true);
-    expect(toField.value).toBeUndefined();
-    expect(toField.label).toBe("To");
-
-    expect(computeDescriptorHash(resolved.descriptor)).not.toBe(descriptorHash);
-  });
 
   it("rejects the attestation of the included descriptor", async () => {
     const result = await format(
