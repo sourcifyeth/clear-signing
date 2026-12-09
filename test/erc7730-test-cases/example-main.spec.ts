@@ -316,6 +316,40 @@ describe("example-main.json — transfer(address to, uint256 value)", () => {
       `Send 1 USDT to ${toChecksumAddress(hexToBytes(RECIPIENT))}`,
     );
   });
+
+  it("returns UNEXPECTED_LIB_ERROR when the field pipeline throws", async () => {
+    // No handler in the field pipeline catches the error for these decimals.
+    const opts = buildOpts({
+      resolveToken: async () => ({
+        name: "Tether USD",
+        symbol: "USDT",
+        decimals: 0.5,
+      }),
+      resolveLocalName,
+    });
+
+    const result = await format(
+      {
+        chainId: CHAIN_ID,
+        to: USDT_ADDRESS,
+        data: TRANSFER_CALLDATA,
+      },
+      opts,
+    );
+
+    assert(result.warnings);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0].code).toBe("UNEXPECTED_LIB_ERROR");
+    expect(result.warnings[0].message).toBe(
+      "Encountered an unexpected error in @ethereum-sourcify/clear-signing. Please report to the maintainers: RangeError: The number 0.5 cannot be converted to a BigInt because it is not an integer",
+    );
+
+    expect(result.intent).toBeUndefined();
+    expect(result.fields).toBeUndefined();
+    expect(result.interpolatedIntent).toBeUndefined();
+    expect(result.metadata).toBeUndefined();
+    expect(result.rawCalldataFallback).toBeUndefined();
+  });
 });
 
 describe("example-main.json — EIP-5792 batch formatting", () => {

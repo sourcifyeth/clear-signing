@@ -119,7 +119,7 @@ export async function format(
     const formatEmbeddedCalldata: FormatCalldata = (innerTx) =>
       format(innerTx, opts);
 
-    return formatCalldata(
+    return await formatCalldata(
       tx,
       descriptor,
       opts?.externalDataProvider,
@@ -271,7 +271,7 @@ export async function formatTypedData(
     const formatEmbeddedCalldata: FormatCalldata = (innerTx) =>
       format(innerTx, opts);
 
-    return formatEip712(
+    return await formatEip712(
       typedData,
       descriptor,
       opts?.externalDataProvider,
