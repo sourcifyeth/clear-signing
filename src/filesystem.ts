@@ -41,12 +41,14 @@ export type { DescriptorResolver };
 export type FilesystemResolverOptions = {
   index: RegistryIndex;
   /**
-   * Filesystem root that descriptor paths in `index` are resolved against.
-   * The filesystem resolver reads `path.join(descriptorDirectory, path)` from disk.
-   * If a descriptor's `includes` chain reaches outside its own directory
-   * (e.g. `../../ercs/shared.json`), the index entries must be stored with
-   * enough leading directory segments to absorb the `..` traversal — see
-   * the contract on {@link RegistryIndex.calldataIndex}.
+   * Non-empty filesystem root that descriptor paths in `index` are resolved
+   * against via `path.join(descriptorDirectory, path)`. Pass `"."` for the
+   * current working directory; passing `""` throws so an unset config value
+   * (e.g. `process.env.DESCRIPTORS_DIR ?? ""`) does not silently fall back
+   * to `process.cwd()`. If a descriptor's `includes` chain reaches outside its
+   * own directory (e.g. `../../ercs/shared.json`), the index entries must be
+   * stored with enough leading directory segments to absorb the `..` traversal
+   * — see the contract on {@link RegistryIndex.calldataIndex}.
    */
   descriptorDirectory: string;
 };
@@ -59,6 +61,12 @@ export type FilesystemResolverOptions = {
 export function createFilesystemResolver(
   options: FilesystemResolverOptions,
 ): DescriptorResolver {
+  if (options.descriptorDirectory === "") {
+    throw new Error(
+      'descriptorDirectory must be a non-empty path (use "." for the current working directory)',
+    );
+  }
+
   return {
     index: options.index,
     fetchDescriptor: async (path) => {
