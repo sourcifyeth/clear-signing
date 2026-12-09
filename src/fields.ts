@@ -6,6 +6,7 @@
  */
 
 import type {
+  DecryptedValueResult,
   DescriptorFieldEncryption,
   DescriptorFieldFormat,
   DescriptorFieldFormatParams,
@@ -1100,11 +1101,17 @@ async function decryptFieldValue(
   const contractAddress =
     to && to.type === "address" ? toChecksumAddress(to.bytes) : undefined;
 
-  const result = await resolveDecryptedValue(
-    ctx.chainId,
-    bytesToHex(argumentValueToBytes(encrypted)),
-    { scheme, contractAddress },
-  );
+  const encryptedHex = bytesToHex(argumentValueToBytes(encrypted));
+  let result: DecryptedValueResult | null;
+  try {
+    result =
+      (await resolveDecryptedValue(ctx.chainId, encryptedHex, {
+        scheme,
+        contractAddress,
+      })) ?? null;
+  } catch {
+    result = null;
+  }
   if (!result) {
     return {
       warning: warn("DECRYPTION_FAILED", `Could not decrypt '${scheme}' value`),

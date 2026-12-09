@@ -573,10 +573,12 @@ success the plaintext replaces the field's `ArgumentValue` and the regular
 Failures split by kind:
 
 - **`DECRYPTION_FAILED`** — the value is real but unavailable (no provider, no
-  chainId, wallet returned `null`, malformed hex). Recoverable: the field still
-  renders, as `fallbackLabel` or the generic `[Encrypted]` placeholder when the
-  descriptor declares none, carrying the warning rather than being dropped. The
-  ciphertext is never the display value; it travels on `rawEncryptedValue`.
+  chainId, wallet returned `null` or threw/rejected, malformed hex, or plaintext
+  too wide). Recoverable: the field still renders, as `fallbackLabel` or the
+  generic `[Encrypted]` placeholder when the descriptor declares none, carrying
+  the warning rather than being dropped. Thrown provider error messages are
+  never exposed in the warning. The ciphertext is never the display value; it
+  travels on `rawEncryptedValue`.
 - **`INVALID_DESCRIPTOR`** — the `encryption` annotation itself is malformed
   (missing `scheme`/`plaintextType`, or a non-canonical `plaintextType`). A
   descriptor bug, not a decryption outcome, so it is fatal for the whole format,
@@ -607,8 +609,10 @@ Wallet contract (`ExternalDataProvider.resolveDecryptedValue`):
   big-endian bytes only, never `bigint`/`boolean`. One encoding for every scheme
   and type, with no hex-vs-text ambiguity.
 - Returns `null` when it cannot decrypt (unsupported scheme, denied signature,
-  no access) → `DECRYPTION_FAILED`. A malformed (non-hex) `value` is treated the
-  same way: it is a failed decryption, not a distinct condition.
+  no access) → `DECRYPTION_FAILED`. A malformed (non-hex) `value` or a thrown /
+  rejected provider call is treated the same way: it is a failed decryption (and
+  caught error messages are never surfaced in the warning or allowed to reject
+  `format()`), not a distinct condition.
 
 `scheme` is typed as `DescriptorFieldEncryptionScheme`, a union of the schemes
 ERC-7730 defines (currently just `"fhevm"`), so wallets get exhaustiveness
@@ -771,7 +775,7 @@ Tests live in `test/`. Current test files:
 - `test/registry-cases/paraswap/paraswap.spec.ts` — Paraswap AugustusSwapper v6.2: RFQ batch fill (tuple array decoding) + BalancerV2 (dynamic bytes + byte range slices)
 - `test/registry-cases/lifi/lifi.spec.ts` — LI.FI LIFIDiamond: two-hop swap with array-indexed token paths
 - `test/registry-cases/rarible/rarible.spec.ts` — Rarible ERC-721 lazy mint (EIP-712, mid-path `.[]` iteration)
-- `test/registry-cases/zama/zama.spec.ts` — Zama ConfidentialWrapper: fhevm-encrypted `bytes32` amount handle decrypted via `resolveDecryptedValue` and rendered as a tokenAmount, plus plaintext-encoding edge cases (zero-padded ABI word, top-bit-set `uint64`, over-wide value) and both fallback paths — no provider, and a provider that declines
+- `test/registry-cases/zama/zama.spec.ts` — Zama ConfidentialWrapper: fhevm-encrypted `bytes32` amount handle decrypted via `resolveDecryptedValue` and rendered as a tokenAmount, plus plaintext-encoding edge cases (zero-padded ABI word, top-bit-set `uint64`, over-wide value) and fallback paths — no provider, a provider that declines, and a provider that throws or rejects
 - `test/registry-cases/ekubo/ekubo.spec.ts` — Ekubo Positions: mintAndDeposit + maybeInitializePool (sign-extended `int32` ticks next to a static tuple)
 - `test/registry-cases/across/across.spec.ts` — Across Ethereum SpokePool: deposit + depositNow (`addressName` / `tokenTicker` on `bytes32`, zero-padded EVM addresses and a Solana key)
 - `test/bundled/trusted-tokens.spec.ts` — bundled ERC-20/721 descriptors via `trustedTokens`: standard tagging, selector collision, registry precedence
@@ -830,6 +834,16 @@ Output is ESM with TypeScript declarations.
 ### Error handling
 
 All errors use plain `new Error(message)`. No custom error classes.
+
+### `ExternalDataProvider` calls
+
+Every `ExternalDataProvider` method call **must** be wrapped in `try`/`catch`.
+Because these callbacks are supplied by the wallet, they can throw
+synchronously or reject (network failures, declined signatures, wallet bugs). A
+thrown or rejected provider call must be caught and mapped to the appropriate
+recoverable `Warning` and fallback (such as `UNKNOWN_TOKEN`, `UNKNOWN_ADDRESS`,
+`UNKNOWN_CHAIN`, or `DECRYPTION_FAILED`), never allowed to reject `format()`
+and never exposing the caught error message in the warning.
 
 ### Warnings
 

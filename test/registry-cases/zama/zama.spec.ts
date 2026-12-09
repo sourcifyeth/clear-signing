@@ -338,5 +338,89 @@ describe("Zama ConfidentialWrapper", () => {
       expect(result.rawCalldataFallback).toBeUndefined();
       expect(result.warnings).toBeUndefined();
     });
+
+    it("falls back when resolveDecryptedValue rejects", async () => {
+      const result = await format(
+        {
+          chainId: CHAIN_ID,
+          to: CONTRACT,
+          data: CONFIDENTIAL_TRANSFER_CALLDATA,
+        },
+        buildOpts({
+          resolveToken,
+          resolveLocalName,
+          resolveDecryptedValue: async () => {
+            throw new Error("coprocessor unreachable");
+          },
+        }),
+      );
+
+      const amountField = amountFieldOf(result);
+      expect(amountField.value).toBe("[Encrypted Amount]");
+      expect(amountField.fieldType).toBe("bytes");
+      expect(amountField.format).toBe("tokenAmount");
+      expect(amountField.warning?.code).toBe("DECRYPTION_FAILED");
+      expect(amountField.warning?.message).not.toContain(
+        "coprocessor unreachable",
+      );
+      expect(amountField.rawEncryptedValue).toBe(HANDLE);
+      expect(amountField.tokenAddress).toBeUndefined();
+      expect(amountField.embeddedCalldata).toBeUndefined();
+      expect(amountField.rawAddress).toBeUndefined();
+
+      assert(result.fields);
+      const receiverField = result.fields[1];
+      assert(!isFieldGroup(receiverField));
+      expect(receiverField.value).toBe("bob.eth");
+      expect(receiverField.warning).toBeUndefined();
+
+      expect(result.interpolatedIntent).toBe(
+        "Confidential transfer of [Encrypted Amount] to bob.eth",
+      );
+      expect(result.rawCalldataFallback).toBeUndefined();
+      expect(result.warnings).toBeUndefined();
+    });
+
+    it("falls back when resolveDecryptedValue throws synchronously", async () => {
+      const result = await format(
+        {
+          chainId: CHAIN_ID,
+          to: CONTRACT,
+          data: CONFIDENTIAL_TRANSFER_CALLDATA,
+        },
+        buildOpts({
+          resolveToken,
+          resolveLocalName,
+          resolveDecryptedValue: () => {
+            throw new Error("wallet signer not initialized");
+          },
+        }),
+      );
+
+      const amountField = amountFieldOf(result);
+      expect(amountField.value).toBe("[Encrypted Amount]");
+      expect(amountField.fieldType).toBe("bytes");
+      expect(amountField.format).toBe("tokenAmount");
+      expect(amountField.warning?.code).toBe("DECRYPTION_FAILED");
+      expect(amountField.warning?.message).not.toContain(
+        "wallet signer not initialized",
+      );
+      expect(amountField.rawEncryptedValue).toBe(HANDLE);
+      expect(amountField.tokenAddress).toBeUndefined();
+      expect(amountField.embeddedCalldata).toBeUndefined();
+      expect(amountField.rawAddress).toBeUndefined();
+
+      assert(result.fields);
+      const receiverField = result.fields[1];
+      assert(!isFieldGroup(receiverField));
+      expect(receiverField.value).toBe("bob.eth");
+      expect(receiverField.warning).toBeUndefined();
+
+      expect(result.interpolatedIntent).toBe(
+        "Confidential transfer of [Encrypted Amount] to bob.eth",
+      );
+      expect(result.rawCalldataFallback).toBeUndefined();
+      expect(result.warnings).toBeUndefined();
+    });
   });
 });
