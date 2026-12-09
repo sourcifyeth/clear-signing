@@ -1085,8 +1085,8 @@ async function decryptFieldValue(
     };
   }
 
-  const resolveDecryptedValue = ctx.externalDataProvider?.resolveDecryptedValue;
-  if (!resolveDecryptedValue) {
+  const provider = ctx.externalDataProvider;
+  if (!provider?.resolveDecryptedValue) {
     return {
       warning: warn(
         "DECRYPTION_FAILED",
@@ -1105,7 +1105,7 @@ async function decryptFieldValue(
   let result: DecryptedValueResult | null;
   try {
     result =
-      (await resolveDecryptedValue(ctx.chainId, encryptedHex, {
+      (await provider.resolveDecryptedValue(ctx.chainId, encryptedHex, {
         scheme,
         contractAddress,
       })) ?? null;

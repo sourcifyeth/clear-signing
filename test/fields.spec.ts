@@ -1010,8 +1010,8 @@ describe("applyFieldFormats", () => {
       expect(field.warning?.code).toBe("DECRYPTION_FAILED");
     });
 
-    it("renders the fallbackLabel with DECRYPTION_FAILED when resolveDecryptedValue throws", async () => {
-      const asyncResult = await applyFieldFormats(
+    it("renders the fallbackLabel with DECRYPTION_FAILED when resolveDecryptedValue rejects", async () => {
+      const result = await applyFieldFormats(
         encryptedField(FHEVM_UINT64),
         {},
         resolvePath,
@@ -1025,18 +1025,22 @@ describe("applyFieldFormats", () => {
         },
       );
 
-      assert(!("warnings" in asyncResult));
-      const asyncField = asyncResult.fields[0];
-      assert(!isFieldGroup(asyncField));
-      expect(asyncField.value).toBe("[Encrypted Amount]");
-      expect(asyncField.rawEncryptedValue).toBe(HANDLE);
-      expect(asyncField.warning?.code).toBe("DECRYPTION_FAILED");
-      expect(asyncField.warning?.message).not.toContain(
-        "coprocessor unreachable",
-      );
+      assert(!("warnings" in result));
+      const field = result.fields[0];
+      assert(!isFieldGroup(field));
+      expect(field.value).toBe("[Encrypted Amount]");
+      expect(field.fieldType).toBe("bytes");
+      expect(field.format).toBe("raw");
+      expect(field.rawEncryptedValue).toBe(HANDLE);
+      expect(field.warning).toEqual({
+        code: "DECRYPTION_FAILED",
+        message: "Could not decrypt 'fhevm' value",
+      });
+    });
 
-      const syncResult = await applyFieldFormats(
-        encryptedField({ scheme: "fhevm", plaintextType: "uint64" }),
+    it("renders the fallbackLabel with DECRYPTION_FAILED when resolveDecryptedValue throws synchronously", async () => {
+      const result = await applyFieldFormats(
+        encryptedField(FHEVM_UINT64),
         {},
         resolvePath,
         mapArrayLength({}),
@@ -1049,15 +1053,46 @@ describe("applyFieldFormats", () => {
         },
       );
 
-      assert(!("warnings" in syncResult));
-      const syncField = syncResult.fields[0];
-      assert(!isFieldGroup(syncField));
-      expect(syncField.value).toBe("[Encrypted]");
-      expect(syncField.rawEncryptedValue).toBe(HANDLE);
-      expect(syncField.warning?.code).toBe("DECRYPTION_FAILED");
-      expect(syncField.warning?.message).not.toContain(
-        "wallet signer not initialized",
+      assert(!("warnings" in result));
+      const field = result.fields[0];
+      assert(!isFieldGroup(field));
+      expect(field.value).toBe("[Encrypted Amount]");
+      expect(field.fieldType).toBe("bytes");
+      expect(field.format).toBe("raw");
+      expect(field.rawEncryptedValue).toBe(HANDLE);
+      expect(field.warning).toEqual({
+        code: "DECRYPTION_FAILED",
+        message: "Could not decrypt 'fhevm' value",
+      });
+    });
+
+    it("preserves the provider receiver for class-based ExternalDataProvider implementations", async () => {
+      class ClassProvider implements ExternalDataProvider {
+        private readonly plaintext = "0x0f4240";
+
+        async resolveDecryptedValue() {
+          return { value: this.plaintext };
+        }
+      }
+
+      const result = await applyFieldFormats(
+        encryptedField(FHEVM_UINT64),
+        {},
+        resolvePath,
+        mapArrayLength({}),
+        1,
+        undefined,
+        new ClassProvider(),
       );
+
+      assert(!("warnings" in result));
+      const field = result.fields[0];
+      assert(!isFieldGroup(field));
+      expect(field.value).toBe("1000000");
+      expect(field.fieldType).toBe("uint");
+      expect(field.format).toBe("raw");
+      expect(field.rawEncryptedValue).toBe(HANDLE);
+      expect(field.warning).toBeUndefined();
     });
 
     it("reports DECRYPTION_FAILED when the plaintext is too wide for its type", async () => {

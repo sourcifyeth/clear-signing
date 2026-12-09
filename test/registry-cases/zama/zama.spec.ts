@@ -225,10 +225,18 @@ describe("Zama ConfidentialWrapper", () => {
     // Plaintext encoding edge cases
     // =======================================================================
 
-    /** Format the same call with a wallet that returns `value`, or declines. */
+    /** Format the same call with a wallet that returns `value`, declines, or uses a custom resolver. */
     async function formatWithDecrypted(
-      value: string | null,
+      valueOrResolver:
+        | string
+        | null
+        | NonNullable<ExternalDataProvider["resolveDecryptedValue"]>,
     ): Promise<DisplayModel> {
+      const resolveDecryptedValue =
+        typeof valueOrResolver === "function"
+          ? valueOrResolver
+          : async () =>
+              valueOrResolver === null ? null : { value: valueOrResolver };
       return format(
         {
           chainId: CHAIN_ID,
@@ -238,8 +246,7 @@ describe("Zama ConfidentialWrapper", () => {
         buildOpts({
           resolveToken,
           resolveLocalName,
-          resolveDecryptedValue: async () =>
-            value === null ? null : { value },
+          resolveDecryptedValue,
         }),
       );
     }
@@ -339,72 +346,19 @@ describe("Zama ConfidentialWrapper", () => {
       expect(result.warnings).toBeUndefined();
     });
 
-    it("falls back when resolveDecryptedValue rejects", async () => {
-      const result = await format(
-        {
-          chainId: CHAIN_ID,
-          to: CONTRACT,
-          data: CONFIDENTIAL_TRANSFER_CALLDATA,
-        },
-        buildOpts({
-          resolveToken,
-          resolveLocalName,
-          resolveDecryptedValue: async () => {
-            throw new Error("coprocessor unreachable");
-          },
-        }),
-      );
+    it("falls back when resolveDecryptedValue throws", async () => {
+      const result = await formatWithDecrypted(async () => {
+        throw new Error("coprocessor unreachable");
+      });
 
       const amountField = amountFieldOf(result);
       expect(amountField.value).toBe("[Encrypted Amount]");
       expect(amountField.fieldType).toBe("bytes");
       expect(amountField.format).toBe("tokenAmount");
-      expect(amountField.warning?.code).toBe("DECRYPTION_FAILED");
-      expect(amountField.warning?.message).not.toContain(
-        "coprocessor unreachable",
-      );
-      expect(amountField.rawEncryptedValue).toBe(HANDLE);
-      expect(amountField.tokenAddress).toBeUndefined();
-      expect(amountField.embeddedCalldata).toBeUndefined();
-      expect(amountField.rawAddress).toBeUndefined();
-
-      assert(result.fields);
-      const receiverField = result.fields[1];
-      assert(!isFieldGroup(receiverField));
-      expect(receiverField.value).toBe("bob.eth");
-      expect(receiverField.warning).toBeUndefined();
-
-      expect(result.interpolatedIntent).toBe(
-        "Confidential transfer of [Encrypted Amount] to bob.eth",
-      );
-      expect(result.rawCalldataFallback).toBeUndefined();
-      expect(result.warnings).toBeUndefined();
-    });
-
-    it("falls back when resolveDecryptedValue throws synchronously", async () => {
-      const result = await format(
-        {
-          chainId: CHAIN_ID,
-          to: CONTRACT,
-          data: CONFIDENTIAL_TRANSFER_CALLDATA,
-        },
-        buildOpts({
-          resolveToken,
-          resolveLocalName,
-          resolveDecryptedValue: () => {
-            throw new Error("wallet signer not initialized");
-          },
-        }),
-      );
-
-      const amountField = amountFieldOf(result);
-      expect(amountField.value).toBe("[Encrypted Amount]");
-      expect(amountField.fieldType).toBe("bytes");
-      expect(amountField.format).toBe("tokenAmount");
-      expect(amountField.warning?.code).toBe("DECRYPTION_FAILED");
-      expect(amountField.warning?.message).not.toContain(
-        "wallet signer not initialized",
-      );
+      expect(amountField.warning).toEqual({
+        code: "DECRYPTION_FAILED",
+        message: "Could not decrypt 'fhevm' value",
+      });
       expect(amountField.rawEncryptedValue).toBe(HANDLE);
       expect(amountField.tokenAddress).toBeUndefined();
       expect(amountField.embeddedCalldata).toBeUndefined();

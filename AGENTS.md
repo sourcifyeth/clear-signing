@@ -835,15 +835,23 @@ Output is ESM with TypeScript declarations.
 
 All errors use plain `new Error(message)`. No custom error classes.
 
-### `ExternalDataProvider` calls
+### `ExternalDataProvider` semantic resolvers
 
-Every `ExternalDataProvider` method call **must** be wrapped in `try`/`catch`.
-Because these callbacks are supplied by the wallet, they can throw
-synchronously or reject (network failures, declined signatures, wallet bugs). A
-thrown or rejected provider call must be caught and mapped to the appropriate
-recoverable `Warning` and fallback (such as `UNKNOWN_TOKEN`, `UNKNOWN_ADDRESS`,
-`UNKNOWN_CHAIN`, or `DECRYPTION_FAILED`), never allowed to reject `format()`
-and never exposing the caught error message in the warning.
+Every semantic `resolve*` method on `ExternalDataProvider` (`resolveLocalName`,
+`resolveEnsName`, `resolveToken`, `resolveNftCollectionName`,
+`resolveBlockTimestamp`, `resolveChainInfo`, `resolveDecryptedValue`) **must**
+be called on the `provider` object (never detached, so class-based providers keep
+their `this` binding) and wrapped in `try`/`catch`. Because these callbacks are
+supplied by the wallet, they can throw synchronously or reject; a thrown or
+rejected call must map to the same field-level `Warning` and fallback as a
+`null` result (`UNKNOWN_TOKEN`, `UNKNOWN_ADDRESS`, `UNKNOWN_CHAIN`, or
+`DECRYPTION_FAILED`), without rejecting `format()` or exposing the caught error
+message in the warning.
+
+`ExternalDataProvider.chainClient` is the explicit exception: it is a raw RPC
+transport hook rather than a semantic resolver, and transport errors must
+propagate as `DESCRIPTOR_FETCH_ERROR` so the ERC-8176 revocation check fails
+closed — see [Descriptor Attestations (ERC-8176)](#descriptor-attestations-erc-8176).
 
 ### Warnings
 

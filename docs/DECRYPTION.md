@@ -92,10 +92,8 @@ Four rules:
 - **Dispatch on `params.scheme`** and return `null` for anything you don't
   handle. `null` is a normal outcome, not an error — it also covers a user
   declining the signature or access being denied. The field falls back cleanly
-  to its `fallbackLabel`, so prefer returning `null` for expected non-decryption
-  outcomes (if a call throws or rejects unexpectedly, e.g. on a network error,
-  the library catches it and falls back to `DECRYPTION_FAILED` without
-  exposing the error message).
+  to its `fallbackLabel`, so never throw for these. An unexpected throw (e.g. a
+  network error) is caught and treated like `null`.
 - **Return `value` as 0x-prefixed hex** of the plaintext's big-endian bytes —
   never a `bigint` or `boolean`. See [Encoding the result](#encoding-the-result).
 - **Don't cast to the descriptor's `plaintextType`** — that's why it isn't passed
