@@ -115,7 +115,7 @@ The attestation policy from §3 does not apply to this list: the wallet already 
 
 The library is agnostic about how external data is fetched. To resolve token metadata, address names, NFT collections, block timestamps, and chain info, the wallet supplies an `ExternalDataProvider` — an object of async methods backed by the sources the wallet already has (RPC, token list, address book, …).
 
-Every method is optional. If a method is missing, returns `null`, or throws/rejects, the corresponding field falls back (to raw formatting, or to `fallbackLabel` / `"[Encrypted]"` for encrypted fields) and carries an explanatory `DisplayField.warning` (e.g. `UNKNOWN_TOKEN`, `UNKNOWN_ADDRESS`, `UNKNOWN_CHAIN`, `DECRYPTION_FAILED`) rather than rejecting `format()`.
+Every method is optional. If a method is missing, returns `null`, or throws/rejects, the corresponding field falls back (to raw formatting, or to `fallbackLabel` / `"[Encrypted]"` for encrypted fields) and carries an explanatory `DisplayField.warning` (e.g. `UNKNOWN_TOKEN`, `UNKNOWN_ADDRESS`, `UNKNOWN_CHAIN`, `DECRYPTION_FAILED`).
 
 The provider also carries the `chainClient` from §3. It is the one non-semantic member: a raw `eth_call` hook for checks the library performs itself against fixed onchain state. Currently only used for reading EAS revocations.
 

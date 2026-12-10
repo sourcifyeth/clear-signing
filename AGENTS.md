@@ -576,9 +576,8 @@ Failures split by kind:
   chainId, wallet returned `null` or threw/rejected, malformed hex, or plaintext
   too wide). Recoverable: the field still renders, as `fallbackLabel` or the
   generic `[Encrypted]` placeholder when the descriptor declares none, carrying
-  the warning rather than being dropped. Thrown provider error messages are
-  never exposed in the warning. The ciphertext is never the display value; it
-  travels on `rawEncryptedValue`.
+  the warning rather than being dropped. The ciphertext is never the display
+  value; it travels on `rawEncryptedValue`.
 - **`INVALID_DESCRIPTOR`** — the `encryption` annotation itself is malformed
   (missing `scheme`/`plaintextType`, or a non-canonical `plaintextType`). A
   descriptor bug, not a decryption outcome, so it is fatal for the whole format,
@@ -609,10 +608,8 @@ Wallet contract (`ExternalDataProvider.resolveDecryptedValue`):
   big-endian bytes only, never `bigint`/`boolean`. One encoding for every scheme
   and type, with no hex-vs-text ambiguity.
 - Returns `null` when it cannot decrypt (unsupported scheme, denied signature,
-  no access) → `DECRYPTION_FAILED`. A malformed (non-hex) `value` or a thrown /
-  rejected provider call is treated the same way: it is a failed decryption (and
-  caught error messages are never surfaced in the warning or allowed to reject
-  `format()`), not a distinct condition.
+  no access) → `DECRYPTION_FAILED`. A malformed (non-hex) `value` or a throw is
+  treated the same way: it is a failed decryption, not a distinct condition.
 
 `scheme` is typed as `DescriptorFieldEncryptionScheme`, a union of the schemes
 ERC-7730 defines (currently just `"fhevm"`), so wallets get exhaustiveness
@@ -837,16 +834,16 @@ All errors use plain `new Error(message)`. No custom error classes.
 
 ### `ExternalDataProvider` semantic resolvers
 
-Every semantic `resolve*` method on `ExternalDataProvider` (`resolveLocalName`,
-`resolveEnsName`, `resolveToken`, `resolveNftCollectionName`,
-`resolveBlockTimestamp`, `resolveChainInfo`, `resolveDecryptedValue`) **must**
-be called on the `provider` object (never detached, so class-based providers keep
-their `this` binding) and wrapped in `try`/`catch`. Because these callbacks are
-supplied by the wallet, they can throw synchronously or reject; a thrown or
-rejected call must map to the same field-level `Warning` and fallback as a
-`null` result (`UNKNOWN_TOKEN`, `UNKNOWN_ADDRESS`, `UNKNOWN_CHAIN`, or
-`DECRYPTION_FAILED`), without rejecting `format()` or exposing the caught error
-message in the warning.
+Every `resolve*` method on `ExternalDataProvider` is wallet code. It can throw
+synchronously or reject.
+
+- Call it on the provider object (`externalDataProvider.resolveToken(...)`),
+  never as a detached function. A class-based provider needs its `this`.
+- Wrap the call in `try`/`catch`. A throw must give the same field-level
+  `Warning` and fallback as a `null` result (e.g. `UNKNOWN_TOKEN`,
+  `DECRYPTION_FAILED`). Without the `catch`, one failing callback replaces the
+  whole `DisplayModel` with an `UNEXPECTED_LIB_ERROR` warning.
+- Do not put the caught error message in the warning.
 
 `ExternalDataProvider.chainClient` is the explicit exception: it is a raw RPC
 transport hook rather than a semantic resolver, and transport errors must

@@ -39,10 +39,9 @@ it and the library how to render the result:
 
 The library calls `resolveDecryptedValue`, then renders the plaintext with the
 field's regular `format` — so this field shows `"1 cUSDC"` once decrypted. If you
-return `null` (or if decryption throws/rejects), it shows `"[Encrypted Amount]"`
-with a `DECRYPTION_FAILED` warning (or a generic `"[Encrypted]"` when a
-descriptor declares no `fallbackLabel`) without rejecting `format()` or
-exposing any thrown error message. The raw handle is always reported on
+return `null`, it shows `"[Encrypted Amount]"` with a `DECRYPTION_FAILED`
+warning (or a generic `"[Encrypted]"` when a descriptor declares no
+`fallbackLabel`). The raw handle is always reported on
 `DisplayField.rawEncryptedValue`, which the spec RECOMMENDS showing — fully or
 truncated — beside the placeholder.
 
