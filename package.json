@@ -82,17 +82,17 @@
     "@noble/hashes": "^1.7.1"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.2",
-    "@types/node": "^25.5.0",
-    "eslint": "9.39.2",
-    "eslint-plugin-no-only-tests": "^3.3.0",
-    "prettier": "3.8.1",
-    "tsup": "^8.5.1",
-    "typescript": "5.9.3",
-    "typescript-eslint": "8.55.0",
-    "vitest": "4.0.18"
+    "@eslint/js": "10.0.1",
+    "@types/node": "^26.6.10",
+    "eslint": "10.15.0",
+    "eslint-plugin-no-only-tests": "^3.4.0",
+    "prettier": "3.10.1",
+    "tsup": "^9.0.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.18.0"
   }
 }

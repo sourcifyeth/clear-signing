@@ -39,8 +39,7 @@ import {
 } from "./utils.js";
 
 type ResolveDescriptorResult =
-  | { descriptor: Descriptor }
-  | { warning: Warning };
+  { descriptor: Descriptor } | { warning: Warning };
 
 /**
  * Builds a {@link DescriptorResolver} from the supplied options. For

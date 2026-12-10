@@ -43,12 +43,7 @@ export interface TypeMember {
  *   - bool    → raw
  */
 export type FieldType =
-  | "address"
-  | "bool"
-  | "string"
-  | "bytes"
-  | "uint"
-  | "int";
+  "address" | "bool" | "string" | "bytes" | "uint" | "int";
 
 /** EIP-712 typed data domain. */
 export interface TypedDataDomain {
@@ -719,11 +714,7 @@ export type DescriptorFieldFormatType =
   | "interoperableAddressName";
 
 export type DescriptorAddressType =
-  | "wallet"
-  | "eoa"
-  | "contract"
-  | "token"
-  | "collection";
+  "wallet" | "eoa" | "contract" | "token" | "collection";
 
 export type DescriptorAddressSource = "local" | "ens";
 
