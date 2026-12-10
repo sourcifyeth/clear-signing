@@ -29,9 +29,7 @@ const opts = {
   // Reuse the same index for every format call.
   // If `index` is omitted here, the library will re-fetch it on every format call.
   descriptorResolverOptions: { type: "github" as const, index },
-  externalDataProvider: {
-    /* ... */
-  },
+  externalDataProvider: {/* ... */},
 };
 ```
 
@@ -257,13 +255,9 @@ const typedData: TypedData = {
   account: "0xUserAccount...",
   // The library currently requires both `chainId` and `verifyingContract`.
   domain: { chainId: 1, verifyingContract: "0x...", name: "...", version: "1" },
-  types: {
-    /* ... */
-  },
+  types: {/* ... */},
   primaryType: "PermitSingle",
-  message: {
-    /* ... */
-  },
+  message: {/* ... */},
 };
 
 const display: DisplayModel = await formatTypedData(typedData, opts);

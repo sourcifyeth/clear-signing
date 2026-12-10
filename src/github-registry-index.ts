@@ -63,8 +63,7 @@ function indexDescriptor(
   const contract = context.contract as Record<string, unknown> | undefined;
   if (contract) {
     const deployments = contract.deployments as
-      | Array<Record<string, unknown>>
-      | undefined;
+      Array<Record<string, unknown>> | undefined;
     if (deployments) {
       for (const dep of deployments) {
         const chainId = dep.chainId as number | undefined;
@@ -84,8 +83,7 @@ function indexDescriptor(
   const eip712 = context.eip712 as Record<string, unknown> | undefined;
   if (!eip712) return;
   const deployments = eip712.deployments as
-    | Array<Record<string, unknown>>
-    | undefined;
+    Array<Record<string, unknown>> | undefined;
   if (!deployments?.length) return;
 
   const display = descriptor.display as Record<string, unknown> | undefined;
