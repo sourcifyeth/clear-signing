@@ -391,6 +391,10 @@ The merge is implemented in `mergeDescriptors(including, included)` (internal to
 
 Include path resolution uses `new URL(relative, base)` in the resolver.
 
+## Schema Version Checking (`$schema`)
+
+When an attestation policy is configured, attestation verification runs first; once accepted (or when attestation is not configured), every resolved descriptor (and every `includes` target) validates its `$schema` key against SemVer MAJOR `2` (reading strictly the schema's `version` property, never its filename, rejecting pre-releases, unsupported schemes, and missing `fetchSchema` fail-closed with `UNSUPPORTED_SCHEMA_VERSION`; see `DescriptorResolver.fetchSchema`).
+
 ## Builder
 
 `src/builder.ts` is the opposite direction of `format()`: from a chain ID and an

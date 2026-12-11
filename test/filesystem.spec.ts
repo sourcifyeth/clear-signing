@@ -1,6 +1,13 @@
-import { readFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join, parse, sep } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFilesystemResolver } from "../src/filesystem.js";
 import type {
   Descriptor,
@@ -96,4 +103,43 @@ describe("createFilesystemResolver", () => {
       ).toEqual(usdtAttestation);
     },
   );
+
+  it("loads relative, missing, and http(s) schemas via fetchSchema", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "cs-fs-schema-"));
+    try {
+      mkdirSync(join(tmp, "specs"), { recursive: true });
+      mkdirSync(join(tmp, "registry", "demo"), { recursive: true });
+      writeFileSync(join(tmp, "specs", "v2.json"), '{"version":"2.1.0"}');
+      expect(
+        await resolverFor(tmp).fetchSchema?.(
+          "../../specs/v2.json",
+          "registry/demo/calldata.json",
+        ),
+      ).toEqual({ version: "2.1.0" });
+      await expect(
+        resolverFor(tmp).fetchSchema?.(
+          "./missing.json",
+          "registry/demo/calldata.json",
+        ),
+      ).rejects.toMatchObject({ code: "ENOENT" });
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response('{"version":"2.0.0"}', { status: 200 })),
+    );
+    try {
+      expect(
+        await resolverFor(ATTESTATIONS_DIR).fetchSchema?.(
+          "https://example.com/v2.json",
+          "x.json",
+        ),
+      ).toEqual({ version: "2.0.0" });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
 });

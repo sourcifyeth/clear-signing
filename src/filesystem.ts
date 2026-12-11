@@ -23,8 +23,9 @@
  */
 
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { attestationPathForDescriptor } from "./attestations.js";
+import { fetchSchemaFile, isHttpUrl } from "./github-registry-client.js";
 import type {
   Descriptor,
   DescriptorResolver,
@@ -88,6 +89,17 @@ export function createFilesystemResolver(
         throw error;
       }
       return JSON.parse(content) as OffchainAttestation;
+    },
+    fetchSchema: async (schemaRef, descriptorPath) => {
+      if (isHttpUrl(schemaRef)) {
+        return fetchSchemaFile(schemaRef);
+      }
+      const schemaFullPath = join(
+        dirname(join(options.descriptorDirectory, descriptorPath)),
+        schemaRef,
+      );
+      const content = await readFile(schemaFullPath, "utf-8");
+      return JSON.parse(content) as unknown;
     },
   };
 }
