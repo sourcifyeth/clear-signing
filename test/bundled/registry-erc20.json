@@ -1,4 +1,5 @@
 {
+  "$schema": "./erc7730-v2.schema.json",
   "context": {
     "contract": {
       "deployments": [

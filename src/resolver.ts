@@ -3,6 +3,9 @@ import {
   DEFAULT_REF,
   fetchOptionalRegistryFile,
   fetchRegistryFile,
+  fetchSchemaFile,
+  hasUriScheme,
+  isHttpUrl,
 } from "./github-registry-client.js";
 import { computeEncodeType } from "./eip712.js";
 import { fetchPrebuiltRegistryIndex } from "./github-registry-index.js";
@@ -38,6 +41,15 @@ import {
   warn,
 } from "./utils.js";
 
+interface SchemaCheckTarget {
+  descriptorPath: string;
+  schemaRef: unknown;
+}
+
+type ResolveIncludesResult =
+  | { descriptor: Descriptor; schemaChecks: SchemaCheckTarget[] }
+  | { warning: Warning };
+
 type ResolveDescriptorResult =
   { descriptor: Descriptor } | { warning: Warning };
 
@@ -71,6 +83,13 @@ async function createResolver(
             attestationPathForDescriptor(path, attester),
             source,
           )) as OffchainAttestation | null,
+        fetchSchema: async (schemaRef, descriptorPath) =>
+          isHttpUrl(schemaRef)
+            ? fetchSchemaFile(schemaRef)
+            : fetchRegistryFile(
+                resolveIncludePath(descriptorPath, schemaRef),
+                source,
+              ),
       };
     }
   }
@@ -106,13 +125,20 @@ export async function resolveCalldataDescriptor(
     resolver.index.calldataIndex[`eip155:${chainId}:${normalizeAddress(to)}`];
   if (path) {
     const resolved = await resolveWithIncludes(resolver, path);
-    return applyAttestationPolicy(
+    if ("warning" in resolved) return resolved;
+    const attested = await applyAttestationPolicy(
       resolver,
       path,
-      resolved,
+      { descriptor: resolved.descriptor },
       options?.attestations,
       chainClient,
     );
+    if ("warning" in attested) return attested;
+    const schemaWarning = await validateDescriptorSchemas(
+      resolver,
+      resolved.schemaChecks,
+    );
+    return schemaWarning ? { warning: schemaWarning } : attested;
   }
 
   // No registry descriptor. Check if a trusted token matches.
@@ -192,13 +218,20 @@ export async function resolveTypedDataDescriptor(
   const match = entries.find((e) => e.encodeTypeHashes.includes(hash));
   if (!match) return noDescriptorWarning(chainId, verifyingContract);
   const resolved = await resolveWithIncludes(resolver, match.path);
-  return applyAttestationPolicy(
+  if ("warning" in resolved) return resolved;
+  const attested = await applyAttestationPolicy(
     resolver,
     match.path,
-    resolved,
+    { descriptor: resolved.descriptor },
     options?.attestations,
     chainClient,
   );
+  if ("warning" in attested) return attested;
+  const schemaWarning = await validateDescriptorSchemas(
+    resolver,
+    resolved.schemaChecks,
+  );
+  return schemaWarning ? { warning: schemaWarning } : attested;
 }
 
 /**
@@ -298,11 +331,85 @@ function noDescriptorWarning(
   };
 }
 
+const SUPPORTED_SCHEMA_MAJOR = 2;
+
+const SEMVER_RE =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+
+/**
+ * Validates each descriptor's `$schema` key against ERC-7730 v2 after
+ * attestation verification (so unattested descriptors never trigger external
+ * schema fetches). Fails closed with `UNSUPPORTED_SCHEMA_VERSION` when `$schema`
+ * is missing/invalid, uses an unsupported URI scheme, cannot be fetched by a
+ * custom resolver lacking `fetchSchema`, or declares an unsupported SemVer
+ * `version` on the schema object itself. I/O errors propagate as `DESCRIPTOR_FETCH_ERROR`.
+ */
+async function validateDescriptorSchemas(
+  resolver: DescriptorResolver,
+  targets: SchemaCheckTarget[],
+): Promise<Warning | null> {
+  for (const { descriptorPath, schemaRef: rawSchema } of targets) {
+    if (typeof rawSchema !== "string" || rawSchema.trim() === "") {
+      return warn(
+        "UNSUPPORTED_SCHEMA_VERSION",
+        `Descriptor '${descriptorPath}' is missing a valid '$schema' key`,
+      );
+    }
+    const schemaRef = rawSchema.trim();
+
+    if (hasUriScheme(schemaRef) && !isHttpUrl(schemaRef)) {
+      return warn(
+        "UNSUPPORTED_SCHEMA_VERSION",
+        `Descriptor '${descriptorPath}' declares an unsupported '$schema' URI scheme: '${schemaRef}'`,
+      );
+    }
+
+    if (!isHttpUrl(schemaRef) && !resolver.fetchSchema) {
+      return warn(
+        "UNSUPPORTED_SCHEMA_VERSION",
+        `Cannot verify relative '$schema' '${schemaRef}' for '${descriptorPath}' because the descriptor resolver does not implement fetchSchema`,
+      );
+    }
+
+    const schema = resolver.fetchSchema
+      ? await resolver.fetchSchema(schemaRef, descriptorPath)
+      : await fetchSchemaFile(schemaRef);
+
+    if (!isObject(schema)) {
+      return warn(
+        "UNSUPPORTED_SCHEMA_VERSION",
+        `Schema '${schemaRef}' referenced by '${descriptorPath}' must be a JSON object`,
+      );
+    }
+
+    const version = getOwn(schema, "version");
+    if (typeof version !== "string") {
+      return warn(
+        "UNSUPPORTED_SCHEMA_VERSION",
+        `Schema '${schemaRef}' referenced by '${descriptorPath}' is missing a valid 'version' key`,
+      );
+    }
+
+    const match = SEMVER_RE.exec(version.trim());
+    if (
+      !match ||
+      Number(match[1]) !== SUPPORTED_SCHEMA_MAJOR ||
+      match[4] !== undefined
+    ) {
+      return warn(
+        "UNSUPPORTED_SCHEMA_VERSION",
+        `Descriptor '${descriptorPath}' uses schema version '${version}', expected v${SUPPORTED_SCHEMA_MAJOR}`,
+      );
+    }
+  }
+  return null;
+}
+
 async function resolveWithIncludes(
   resolver: DescriptorResolver,
   path: string,
   visited: Set<string> = new Set(),
-): Promise<ResolveDescriptorResult> {
+): Promise<ResolveIncludesResult> {
   if (visited.has(path)) {
     return {
       warning: warn(
@@ -314,14 +421,22 @@ async function resolveWithIncludes(
   visited.add(path);
 
   const descriptor = await resolver.fetchDescriptor(path);
+  const schemaCheck: SchemaCheckTarget = {
+    descriptorPath: path,
+    schemaRef: getOwn(descriptor as Record<string, unknown>, "$schema"),
+  };
+
   const includes =
     typeof descriptor.includes === "string" ? descriptor.includes : undefined;
-  if (!includes) return { descriptor };
+  if (!includes) return { descriptor, schemaChecks: [schemaCheck] };
 
   const includesPath = resolveIncludePath(path, includes);
   const included = await resolveWithIncludes(resolver, includesPath, visited);
   if ("warning" in included) return included;
-  return { descriptor: mergeDescriptors(descriptor, included.descriptor) };
+  return {
+    descriptor: mergeDescriptors(descriptor, included.descriptor),
+    schemaChecks: [schemaCheck, ...included.schemaChecks],
+  };
 }
 
 /**

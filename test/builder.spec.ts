@@ -63,8 +63,11 @@ function memoryOpts(
         fetchDescriptor: async (path) => {
           const descriptor = descriptors[path];
           if (!descriptor) throw new Error(`no file ${path}`);
-          return descriptor;
+          return descriptor.$schema
+            ? descriptor
+            : { $schema: "./erc7730-v2.schema.json", ...descriptor };
         },
+        fetchSchema: async () => ({ version: "2.1.0" }),
       },
     },
   };

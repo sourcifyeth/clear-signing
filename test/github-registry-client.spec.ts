@@ -5,6 +5,8 @@ import {
   fetchRegistryFilePaths,
   fetchRegistryFile,
   fetchOptionalRegistryFile,
+  fetchSchemaFile,
+  normalizeSchemaUrl,
 } from "../src/github-registry-client.js";
 
 // ---------------------------------------------------------------------------
@@ -218,5 +220,26 @@ describe("fetchOptionalRegistryFile", () => {
         ref: DEFAULT_REF,
       }),
     ).rejects.toThrow(/HTTP 500/);
+  });
+});
+
+describe("fetchSchemaFile", () => {
+  it("rewrites GitHub /blob/ URLs to raw.githubusercontent.com and rejects non-HTTP schemes", async () => {
+    const rawUrl =
+      "https://raw.githubusercontent.com/LedgerHQ/clear-signing-erc7730-registry/master/specs/erc7730-v2.schema.json";
+    mockFetch(new Map([[rawUrl, { version: "2.1.0" }]]));
+    expect(
+      normalizeSchemaUrl(
+        "https://github.com/LedgerHQ/clear-signing-erc7730-registry/blob/master/specs/erc7730-v2.schema.json",
+      ),
+    ).toBe(rawUrl);
+    expect(
+      await fetchSchemaFile(
+        "https://github.com/LedgerHQ/clear-signing-erc7730-registry/blob/master/specs/erc7730-v2.schema.json",
+      ),
+    ).toEqual({ version: "2.1.0" });
+    await expect(fetchSchemaFile("file:///etc/passwd")).rejects.toThrow(
+      /Unsupported schema URL scheme/,
+    );
   });
 });
