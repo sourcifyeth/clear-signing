@@ -338,11 +338,13 @@ const SEMVER_RE =
 
 /**
  * Validates each descriptor's `$schema` key against ERC-7730 v2 after
- * attestation verification (so unattested descriptors never trigger external
- * schema fetches). Fails closed with `UNSUPPORTED_SCHEMA_VERSION` when `$schema`
- * is missing/invalid, uses an unsupported URI scheme, cannot be fetched by a
- * custom resolver lacking `fetchSchema`, or declares an unsupported SemVer
- * `version` on the schema object itself. I/O errors propagate as `DESCRIPTOR_FETCH_ERROR`.
+ * optional attestation verification (so when an attestation policy is
+ * configured and rejects a descriptor, unattested descriptors do not trigger
+ * external schema fetches). Fails closed with `UNSUPPORTED_SCHEMA_VERSION`
+ * when `$schema` is missing/invalid, uses an unsupported URI scheme, cannot
+ * be fetched by a custom resolver lacking `fetchSchema`, or declares an
+ * unsupported SemVer `version` on the schema object itself. I/O errors
+ * propagate as `DESCRIPTOR_FETCH_ERROR`.
  */
 async function validateDescriptorSchemas(
   resolver: DescriptorResolver,

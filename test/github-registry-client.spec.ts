@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_REPO,
   DEFAULT_REF,
@@ -30,6 +30,12 @@ function mockFetch(responses: Map<string, unknown>) {
 }
 
 beforeEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 

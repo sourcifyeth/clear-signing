@@ -138,6 +138,7 @@ describe("createFilesystemResolver", () => {
         ),
       ).toEqual({ version: "2.0.0" });
     } finally {
+      vi.unstubAllGlobals();
       vi.restoreAllMocks();
     }
   });

@@ -110,6 +110,7 @@ function customOpts(
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -236,6 +237,40 @@ describe("ERC-7730 $schema version validation", () => {
     expect("warning" in res && res.warning.code).toBe(
       "ATTESTATION_OPTIONS_INCOMPLETE",
     );
+    expect(schemaSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not fetch $schema when fetchAttestation rejects with NO_TRUSTED_ATTESTATION (AKR-04)", async () => {
+    const schemaSpy = vi.fn(async () => ({ version: "2.1.0" }));
+    const fetchAttestationSpy = vi.fn(async () => null);
+    const opts = customOpts(
+      { "registry/demo/calldata.json": mkCalldata("./s.json") },
+      undefined,
+    );
+    if (
+      !opts.descriptorResolverOptions ||
+      opts.descriptorResolverOptions.type !== "custom"
+    ) {
+      throw new Error("Expected custom descriptorResolverOptions");
+    }
+    const res = await resolveCalldataDescriptor(
+      CHAIN_ID,
+      CONTRACT,
+      {
+        type: "custom",
+        resolver: {
+          ...opts.descriptorResolverOptions.resolver,
+          fetchAttestation: fetchAttestationSpy,
+          fetchSchema: schemaSpy,
+        },
+        attestations: {
+          trustedAttesters: ["0x3846c3A30E62075Fa916216b35EF04B8F53931f6"],
+        },
+      },
+      { call: async () => "0x" + "00".repeat(32) },
+    );
+    expect("warning" in res && res.warning.code).toBe("NO_TRUSTED_ATTESTATION");
+    expect(fetchAttestationSpy).toHaveBeenCalledTimes(1);
     expect(schemaSpy).not.toHaveBeenCalled();
   });
 
