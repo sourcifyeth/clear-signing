@@ -37,10 +37,14 @@ export function selectCase<T>(
   cases: Record<string, T>,
   value: ArgumentValue | BytesSliceValue,
 ): T | undefined {
-  for (const [key, result] of Object.entries(cases)) {
-    if (key !== "$default" && keyMatches(key, value)) return result;
+  const keys = Object.keys(cases).filter((key) => key !== "$default");
+  // Only a string is written as itself; a key for any other value is hex.
+  const notHex = keys.find((key) => !/^0x([0-9a-fA-F]{2})+$/.test(key));
+  if (value.type !== "string" && notHex !== undefined) {
+    invalidDescriptor(`Case key '${notHex}' is not hex`);
   }
-  return cases.$default;
+  const key = keys.find((key) => keyMatches(key, value));
+  return key === undefined ? cases.$default : cases[key];
 }
 
 /** Apply the `mask` of a `switch` expression or an `enum`. */

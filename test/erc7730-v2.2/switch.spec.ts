@@ -544,3 +544,82 @@ describe("array selectors on bytes", () => {
     },
   );
 });
+
+describe("switch on a string", () => {
+  const SIGNATURE = "f(string name,bytes data)";
+  const ID = "oneInchV6FeeDynamic";
+
+  function onName(cases: unknown) {
+    return descriptor(CONTRACT, {
+      [SIGNATURE]: {
+        intent: "F",
+        fields: [
+          {
+            path: "data",
+            label: "Payload",
+            switch: { expression: "name", cases },
+          },
+        ],
+      },
+    });
+  }
+
+  const run = (cases: unknown, name: string) =>
+    formatWith([onName(cases)], {
+      data: call(SIGNATURE, { name, data: payload }),
+    });
+
+  it("matches the key that is the string itself", async () => {
+    expect(rows(await run({ [ID]: toAmount }, ID))).toEqual([
+      "[Payload (Send)]",
+      `  To: ${A}`,
+      "  Amount: 7",
+    ]);
+  });
+
+  it.each([
+    ["differs in case", "oneinchv6feedynamic"],
+    ["has a trailing space", `${ID} `],
+    ["is the hex of the key's bytes", "0x6f6e65"],
+  ])("does not match a value that %s", async (_name, value) => {
+    const model = await run({ [ID]: toAmount, one: toAmount }, value);
+    expect(codes(model)).toEqual(["REJECTED_BY_DESCRIPTOR"]);
+  });
+});
+
+describe("switch on a slice of a string", () => {
+  it("matches the slice as bytes, so the key is hex", async () => {
+    const signature = "f(string name,bytes data)";
+    const d = descriptor(CONTRACT, {
+      [signature]: {
+        intent: "F",
+        fields: [
+          {
+            path: "data",
+            label: "Payload",
+            switch: {
+              expression: "name.[0:3]",
+              cases: { "0x6f6e65": toAmount },
+            },
+          },
+        ],
+      },
+    });
+    const data = call(signature, { name: "oneInch", data: payload });
+    expect(rows(await formatWith([d], { data }))[1]).toBe(`  To: ${A}`);
+  });
+});
+
+describe("case keys for values that are not strings", () => {
+  it.each(["1", "0b1", "one"])(
+    "are invalid unless written in hex: %s",
+    async (key) => {
+      const model = await run(
+        { expression: "kind", cases: { [key]: toAmount } },
+        1,
+        payload,
+      );
+      expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
+    },
+  );
+});

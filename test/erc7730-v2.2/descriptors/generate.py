@@ -950,3 +950,74 @@ write("safe-multisend-call-only.json", "Safe", "MultiSendCallOnly", [
     "0x9641d764fc13c8B624c04430C7356C1C7C8102e2",  # 1.4.1
     "0xA83c336B20401Af773B6219BA5027174338D1836",  # 1.5.0
 ], multisend(True))
+
+
+# ---- MetaMask MetaSwap ------------------------------------------------------
+
+# Ids seen in 2,999 mainnet swaps. Their adapters are unverified, but all are
+# registered with the selector of
+# swap(address,address,address,uint256,uint256,bytes,uint256,address,bool),
+# whose first argument the router fills with the sender. The router never lets
+# an id be registered twice.
+AGGREGATORS = [
+    "oneInchV6FeeDynamic", "uniswapPermit212FeeDynamic", "0xV2",
+    "kyberSwapFeeDynamic", "binanceFeeDynamic", "mayanFeeDynamic",
+    "bitgetFeeDynamic", "relayAdapterV3_2", "relayNativeAdapterV3_2",
+    "pancakeSwapRouterFeeDynamic",
+]
+
+# `data` is the rest of the adapter's arguments. The offset to `swapData` is
+# counted from the sender, 32 bytes before `data`, so it is read as a number.
+SWAP_DATA = ("(address tokenFrom,address tokenTo,uint256 amountFrom,"
+             "uint256 minAmount,uint256 swapDataOffset,uint256 fee,"
+             "address feeWallet,bool feeOnOutput)")
+
+
+def fee_in(token_path):
+    return fmt_case(token("~.fee", "Fee", token_path))
+
+
+swap_tuple = tup(SWAP_DATA, "Swap", [
+    token("~.minAmount", "Receive at least", "~.tokenTo"),
+    switch("~.fee", "Fee", "~.feeOnOutput",
+           {"0x00": fee_in("#.tokenFrom"), "0x01": fee_in("~.tokenTo")}),
+])
+
+write("metaswap.json", "MetaMask", "MetaSwap",
+      ["0x881d40237659c251811cec9c364ef91dc08d300c"], {
+          "swap(string aggregatorId,address tokenFrom,uint256 amount,bytes data)": {
+              "intent": "Swap",
+              "fields": [
+                  field("aggregatorId", "Aggregator"),
+                  token("amount", "Send", "tokenFrom"),
+                  switch("data", "Swap terms", "aggregatorId",
+                         {name: swap_tuple for name in AGGREGATORS}),
+              ]}})
+
+
+# ---- MetaMask MetaBridge ----------------------------------------------------
+
+# The router always calls IAdapter.bridge and fills in only its first argument,
+# so `data` has one layout for every adapter and 2.1 byte slices read it:
+# adapter, spender, destChain, srcToken, destToken, srcAmount, data, fee,
+# feeWallet. The destination recipient is inside the inner, adapter-specific
+# data and is not shown.
+def word(i, address_bytes=False):
+    return f"data.[{32 * i + (12 if address_bytes else 0)}:{32 * (i + 1)}]"
+
+
+write("metabridge.json", "MetaMask", "MetaBridge",
+      ["0x0439e60f02a8900a951603950d8d4527f400c3f1"], {
+          "bridge(string adapterId,address tokenFrom,uint256 amount,bytes data)": {
+              "intent": "Bridge",
+              "fields": [
+                  field("adapterId", "Bridge"),
+                  token("amount", "Send", "tokenFrom"),
+                  field("@.value", "ETH sent with the transaction", "amount",
+                        visible={"ifNotIn": [0]}),
+                  token(word(5), "Amount bridged", "tokenFrom"),
+                  token(word(7), "Fee", "tokenFrom"),
+                  field(word(2), "Destination chain", "chainId"),
+                  address(word(4, True), "Destination token"),
+                  address(word(0, True), "Bridge contract"),
+              ]}})

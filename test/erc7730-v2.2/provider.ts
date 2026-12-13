@@ -10,8 +10,8 @@ export const tagged: ExternalDataProvider = {
     symbol: address.toLowerCase(),
     decimals: 0,
   }),
-  resolveChainInfo: async () => ({
-    name: "Ethereum",
+  resolveChainInfo: async (chainId) => ({
+    name: `Chain ${chainId}`,
     nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 0 },
   }),
 };

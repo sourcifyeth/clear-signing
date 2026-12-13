@@ -1,7 +1,7 @@
 # ERC-7730 2.2.0 prototype: what it showed about the spec
 
 Implemented against the text of ethereum/ERCs PR 1925, with descriptors for
-nine contract families run over mainnet transactions from a 1500-block sample.
+eleven contract families run over mainnet transactions.
 
 ## Spec problems found, and how each was settled
 
@@ -23,6 +23,43 @@ nine contract families run over mainnet transactions from a 1500-block sample.
 8. **Enum keys** now match by value, in decimal or hex, and two keys for one
    value are invalid.
 9. **A field with no `format`** is now shown as `raw`.
+
+10. **A `switch` could not match a `string`.** `cases` keys were hex only. A key
+    for a `string` value is now the string itself.
+
+## Still open in the spec
+
+A `customEncoding` layout must consume its whole buffer. The text does not say
+whether the same holds for a tuple case, which is "decoded as standard ABI".
+This library ignores bytes after the last member, and the MetaSwap descriptor
+relies on that.
+
+## MetaMask MetaSwap and MetaBridge
+
+Both were checked on 2,999 mainnet transactions each. All format without
+warnings.
+
+**MetaSwap** needs 2.2. A flag inside `data` says whether the fee is taken from
+the input or the output token, and a `switch` picks the token by it. The
+adapters are unverified. All ten ids seen are registered with the same
+selector, so one layout covers them, and its meaning was inferred from calldata
+and receipts:
+
+- the fee plus the adapter's amount equals the amount sent when the fee is on
+  the input, and the adapter's amount equals it otherwise, in every sample;
+- in 196 receipts, the sender never received less of a token than the minimum,
+  and token fees reached the fee wallet (one zero fee moved nothing). Amounts
+  in ETH do not appear in logs and were not checked.
+
+The `switch` on `aggregatorId` is not needed to decode. It makes the descriptor
+reject an adapter that was not checked. The bytes passed to the underlying
+exchange are not shown: their offset is counted from a word the router adds.
+
+**MetaBridge** needs nothing from 2.2. The router always calls
+`IAdapter.bridge`, so 2.1 byte slices read `data` for every bridge. The source
+amount plus the fee equals the amount sent, except in 8 of 2,999 transactions,
+all in ETH, which send more than that. The destination recipient sits in
+bridge-specific bytes and is not shown.
 
 ## Example descriptors
 
