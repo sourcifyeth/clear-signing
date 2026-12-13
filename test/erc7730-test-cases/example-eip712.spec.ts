@@ -1,3 +1,4 @@
+import type { DisplayField } from "../../src/types.js";
 /**
  * Tests based on the ERC-7730 spec test case: example-eip712.json
  * Tests EIP-712 typed data clear signing with PermitSingle and PermitBatch.
@@ -107,7 +108,7 @@ describe("example-eip712.json — PermitSingle", () => {
     expect(result.fields).toHaveLength(3);
 
     // Spender — raw format
-    const spenderField = result.fields[0];
+    const spenderField = result.fields[0] as DisplayField;
     assert(!isFieldGroup(spenderField));
     expect(spenderField.label).toBe("Spender");
     expect(spenderField.value).toBe(toChecksumAddress(hexToBytes(SPENDER)));
@@ -121,7 +122,7 @@ describe("example-eip712.json — PermitSingle", () => {
     expect(spenderField.warning).toBeUndefined();
 
     // Amount allowance — tokenAmount format
-    const amountField = result.fields[1];
+    const amountField = result.fields[1] as DisplayField;
     assert(!isFieldGroup(amountField));
     expect(amountField.label).toBe("Amount allowance");
     expect(amountField.value).toBe("1 USDC");
@@ -135,7 +136,7 @@ describe("example-eip712.json — PermitSingle", () => {
     expect(amountField.warning).toBeUndefined();
 
     // Approval expires — date format
-    const expirationField = result.fields[2];
+    const expirationField = result.fields[2] as DisplayField;
     assert(!isFieldGroup(expirationField));
     expect(expirationField.label).toBe("Approval expires");
     expect(expirationField.value).toBe("2025-01-01 00:00:00Z");
@@ -173,7 +174,7 @@ describe("example-eip712.json — PermitSingle", () => {
 
       // resolveToken only answers for the numeric chain ID, so a resolved
       // amount proves the string was normalized before reaching the provider.
-      const amountField = result.fields[1];
+      const amountField = result.fields[1] as DisplayField;
       assert(!isFieldGroup(amountField));
       expect(amountField.value).toBe("1 USDC");
       expect(amountField.warning).toBeUndefined();
@@ -187,7 +188,7 @@ describe("example-eip712.json — PermitSingle", () => {
     const result = await formatTypedData(PERMIT_SINGLE, opts);
 
     assert(result.fields);
-    const amountField = result.fields[1];
+    const amountField = result.fields[1] as DisplayField;
     assert(!isFieldGroup(amountField));
     expect(amountField.label).toBe("Amount allowance");
     expect(amountField.value).toBe("1000000");
@@ -370,7 +371,7 @@ describe("example-eip712.json — PermitBatch", () => {
     expect(result.fields).toHaveLength(2);
 
     // Spender — flat field
-    const spenderField = result.fields[0];
+    const spenderField = result.fields[0] as DisplayField;
     assert(!isFieldGroup(spenderField));
     expect(spenderField.label).toBe("Spender");
     expect(spenderField.value).toBe(toChecksumAddress(hexToBytes(SPENDER)));
@@ -384,14 +385,14 @@ describe("example-eip712.json — PermitBatch", () => {
     expect(spenderField.warning).toBeUndefined();
 
     // Single details group containing all 4 fields (2 per detail, nonce hidden)
-    const group = result.fields[1];
+    const group = result.fields[1] as DisplayField;
     assert(isFieldGroup(group));
     expect(group.warning).toBeUndefined();
     expect(group.fields).toHaveLength(4);
     expect(group.label).toBeUndefined();
 
     // Detail 0 (USDC)
-    const amount0 = group.fields[0];
+    const amount0 = group.fields[0] as DisplayField;
     expect(amount0.label).toBe("Amount allowance");
     expect(amount0.value).toBe("1 USDC");
     expect(amount0.fieldType).toBe("uint");
@@ -403,7 +404,7 @@ describe("example-eip712.json — PermitBatch", () => {
     expect(amount0.rawAddress).toBeUndefined();
     expect(amount0.warning).toBeUndefined();
 
-    const exp0 = group.fields[1];
+    const exp0 = group.fields[1] as DisplayField;
     expect(exp0.label).toBe("Approval expires");
     expect(exp0.value).toBe("2025-01-01 00:00:00Z");
     expect(exp0.fieldType).toBe("uint");
@@ -414,7 +415,7 @@ describe("example-eip712.json — PermitBatch", () => {
     expect(exp0.warning).toBeUndefined();
 
     // Detail 1 (DAI)
-    const amount1 = group.fields[2];
+    const amount1 = group.fields[2] as DisplayField;
     expect(amount1.label).toBe("Amount allowance");
     expect(amount1.value).toBe("2 DAI");
     expect(amount1.fieldType).toBe("uint");
@@ -426,7 +427,7 @@ describe("example-eip712.json — PermitBatch", () => {
     expect(amount1.rawAddress).toBeUndefined();
     expect(amount1.warning).toBeUndefined();
 
-    const exp1 = group.fields[3];
+    const exp1 = group.fields[3] as DisplayField;
     expect(exp1.label).toBe("Approval expires");
     expect(exp1.value).toBe("2026-01-01 00:00:00Z");
     expect(exp1.fieldType).toBe("uint");
@@ -473,13 +474,13 @@ describe("example-eip712.json — PermitBatch", () => {
     expect(result.fields).toHaveLength(2);
 
     // Spender — flat field
-    const spenderField = result.fields[0];
+    const spenderField = result.fields[0] as DisplayField;
     assert(!isFieldGroup(spenderField));
     expect(spenderField.label).toBe("Spender");
     expect(spenderField.value).toBe(toChecksumAddress(hexToBytes(SPENDER)));
 
     // Empty details group
-    const emptyGroup = result.fields[1];
+    const emptyGroup = result.fields[1] as DisplayField;
     assert(isFieldGroup(emptyGroup));
     expect(emptyGroup.fields).toHaveLength(0);
     assert(emptyGroup.warning);

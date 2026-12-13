@@ -1,0 +1,88 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "MetaBridge",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0x0439e60f02a8900a951603950d8d4527f400c3f1"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "MetaMask",
+    "contractName": "MetaBridge"
+  },
+  "display": {
+    "formats": {
+      "bridge(string adapterId,address tokenFrom,uint256 amount,bytes data)": {
+        "intent": "Bridge",
+        "fields": [
+          {
+            "path": "adapterId",
+            "label": "Bridge",
+            "format": "raw"
+          },
+          {
+            "path": "amount",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "tokenFrom",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "@.value",
+            "label": "ETH sent with the transaction",
+            "format": "amount",
+            "visible": {
+              "ifNotIn": [0]
+            }
+          },
+          {
+            "path": "data.[160:192]",
+            "label": "Amount bridged",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "tokenFrom",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "data.[224:256]",
+            "label": "Fee",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "tokenFrom",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "data.[64:96]",
+            "label": "Destination chain",
+            "format": "chainId"
+          },
+          {
+            "path": "data.[140:160]",
+            "label": "Destination token",
+            "format": "addressName"
+          },
+          {
+            "path": "data.[12:32]",
+            "label": "Bridge contract",
+            "format": "addressName"
+          }
+        ]
+      }
+    }
+  }
+}

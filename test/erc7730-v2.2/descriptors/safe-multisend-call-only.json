@@ -1,0 +1,107 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "MultiSendCallOnly",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0x40A2aCCbd92BCA938b02010E17A5b8929b49130D"
+        },
+        {
+          "chainId": 1,
+          "address": "0xA1dabEF33b3B82c7814B6D82A79e50F4AC44102B"
+        },
+        {
+          "chainId": 1,
+          "address": "0x9641d764fc13c8B624c04430C7356C1C7C8102e2"
+        },
+        {
+          "chainId": 1,
+          "address": "0xA83c336B20401Af773B6219BA5027174338D1836"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "Safe",
+    "contractName": "MultiSendCallOnly"
+  },
+  "display": {
+    "formats": {
+      "multiSend(bytes transactions)": {
+        "intent": "Execute batch",
+        "fields": [
+          {
+            "path": "transactions",
+            "format": "customEncoding",
+            "params": {
+              "type": "sequence",
+              "element": {
+                "type": "object",
+                "entries": [
+                  {
+                    "name": "operation",
+                    "visible": {
+                      "mustMatch": [0]
+                    },
+                    "schema": {
+                      "type": "packed_uint",
+                      "length": 1
+                    }
+                  },
+                  {
+                    "name": "to",
+                    "label": "To",
+                    "format": "addressName",
+                    "schema": {
+                      "type": "packed_address",
+                      "length": 20
+                    }
+                  },
+                  {
+                    "name": "value",
+                    "label": "Value",
+                    "format": "amount",
+                    "schema": {
+                      "type": "packed_uint",
+                      "length": 32
+                    }
+                  },
+                  {
+                    "name": "dataLength",
+                    "schema": {
+                      "type": "packed_uint",
+                      "length": 32
+                    }
+                  },
+                  {
+                    "name": "data",
+                    "label": "Data",
+                    "format": "calldata",
+                    "schema": {
+                      "type": "packed_bytes",
+                      "lengthPath": "~.dataLength"
+                    },
+                    "params": {
+                      "calleePath": "~.to",
+                      "amountPath": "~.value",
+                      "spenderPath": "@.from",
+                      "operation": {
+                        "expression": "~.operation",
+                        "cases": {
+                          "0x00": "CALL",
+                          "0x01": "DELEGATECALL"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
