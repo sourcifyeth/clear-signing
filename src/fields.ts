@@ -105,6 +105,8 @@ export interface FieldContext {
   definitions: Record<string, DescriptorFieldFormat>;
   resolvePath: ResolvePath;
   getArrayLength: GetArrayLength;
+  /** Set inside a group that holds a group. */
+  inNestedGroup?: boolean;
   chainId: number | undefined;
   metadata: DescriptorMetadata | undefined;
   renderedValues: Map<string, string>;
@@ -210,11 +212,13 @@ export async function processFields(
   for (const fieldSpec of fieldSpecs) {
     let result: { items: Item[] } | { warnings: Warning[] };
     if (isFieldGroup(fieldSpec)) {
-      const groupResult = fieldSpec.path?.endsWith(".[]")
-        ? await processGroupArrayPath(fieldSpec, ctx)
-        : groupHasArrayChildren(fieldSpec)
-          ? await processChildArrayPaths(fieldSpec, ctx)
-          : await processStructGroup(fieldSpec, ctx);
+      const groupResult = needsScopedGroup(fieldSpec, ctx)
+        ? await processScopedGroup(fieldSpec, ctx)
+        : fieldSpec.path?.endsWith(".[]")
+          ? await processGroupArrayPath(fieldSpec, ctx)
+          : groupHasArrayChildren(fieldSpec)
+            ? await processChildArrayPaths(fieldSpec, ctx)
+            : await processStructGroup(fieldSpec, ctx);
       result =
         "warnings" in groupResult
           ? groupResult
@@ -237,6 +241,57 @@ export async function processFields(
   }
 
   return items;
+}
+
+/**
+ * A group that holds a group, and every group inside one. These need the prefix
+ * in the scope, where a `switch` further down still sees it. Only calldata has a
+ * scope; elsewhere a nested group stays unsupported.
+ */
+function needsScopedGroup(
+  group: DescriptorFieldGroup,
+  ctx: FieldContext,
+): boolean {
+  if (!ctx.engine) return false;
+  return ctx.inNestedGroup === true || (group.fields ?? []).some(isFieldGroup);
+}
+
+/**
+ * A group whose children are resolved against its path: once, or once per
+ * element when the path ends in `.[]`.
+ */
+async function processScopedGroup(
+  group: DescriptorFieldGroup,
+  ctx: FieldContext,
+): Promise<{ group: DisplayFieldGroup } | { warnings: Warning[] }> {
+  const isArray = group.path?.endsWith(".[]") === true;
+  const basePath = parseGroupBasePath(group.path);
+  const length = isArray ? ctx.getArrayLength(basePath) : 1;
+  if (length === 0) {
+    return {
+      group: emptyArrayGroup(group.label, `Array at '${basePath}' is empty`),
+    };
+  }
+
+  const { engine } = ctx;
+  const key = engine && storeKey(basePath, ctx.scope, engine.store);
+  if (key === undefined)
+    invalidDescriptor(`No value at group path '${basePath}'`);
+
+  const fields: Item[] = [];
+  for (let i = 0; i < length; i++) {
+    const local = isArray ? `${key}.[${i}]` : key;
+    const scope = {
+      ...ctx.scope,
+      local,
+      tilde: local,
+      ...(isArray && { index: i }),
+    };
+    const step = childContext(ctx, scope);
+    step.inNestedGroup = true;
+    fields.push(...(await processFields(group.fields ?? [], step)));
+  }
+  return { group: { label: group.label, fields } };
 }
 
 /** Drop a group whose rows are all hidden, unless it carries a warning. */

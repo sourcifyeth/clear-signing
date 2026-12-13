@@ -1,7 +1,7 @@
 # ERC-7730 2.2.0 prototype: what it showed about the spec
 
 Implemented against the text of ethereum/ERCs PR 1925, with descriptors for
-twelve contract families run over mainnet transactions.
+fifteen contract families run over mainnet transactions.
 
 ## Spec problems found, and how each was settled
 
@@ -83,6 +83,32 @@ amounts were checked against a sample of receipts.
   number. `uniswapV3SwapTo` and the wrap functions are not described.
 - A label with `"intent": "warning"` is reported as `REJECTED_BY_DESCRIPTOR`,
   although the row is shown.
+
+## SwapProxy, Zodiac Roles and Seaport
+
+SwapProxy takes a router, a token and an amount, moves the tokens to the router
+and runs Universal Router commands. It reuses the router's command table.
+
+- The router's sender is then the proxy. Rows that say "you" for the sender are
+  reworded, including the v4 take that would leave tokens in the proxy.
+- The command layouts belong to one router, so `visible.mustMatch` refuses any
+  other. That refused 2 of 997 sampled transactions.
+
+Zodiac Roles needs only `calldata` with `operation`. The account that makes the
+call is the Safe the module is attached to, which the calldata does not name.
+
+Seaport has `fulfillAvailableAdvancedOrders` and `matchAdvancedOrders`, the two
+functions the registry descriptor lacks. Each item switches on its own
+`itemType`, inside a list of items inside a list of orders. The library did not
+support a group inside a group, which it now does for calldata.
+
+- Amounts are those written in each order. A partial fill is shown as a
+  fraction, not applied to the amounts, and orders that are no longer available
+  are skipped by the contract.
+- Fulfillments, the pairing of one item with another, are not shown, and neither
+  are totals.
+- When no NFT is chosen by criteria, the list of chosen ids is an empty group
+  with an `EMPTY_ARRAY` warning.
 
 ## Example descriptors
 

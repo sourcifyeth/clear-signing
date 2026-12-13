@@ -1103,3 +1103,145 @@ write("dexrouter.json", "OKX", "DexRouter",
           "unxswapByOrderId(uint256 srcToken,uint256 amount,uint256 minReturn,bytes32[] pools)": {
               "intent": "Swap", "fields": unx},
       })
+
+
+# ---- Universal Router SwapProxy ---------------------------------------------
+
+def inside_proxy(node):
+    """The router's "sender" is the proxy when the proxy calls it."""
+    if isinstance(node, list):
+        return [inside_proxy(x) for x in node]
+    if not isinstance(node, dict):
+        return node
+    node = {k: inside_proxy(v) for k, v in node.items()}
+    renamed = {"Receive what is owed":
+               "Receive into the SwapProxy contract, not your wallet"}
+    if node.get("intent") in renamed:
+        node["intent"] = renamed[node["intent"]]
+    if node.get("label") == "Paid by you":
+        node["label"] = "Paid by the SwapProxy"
+    cases = node.get("cases", {})
+    default = cases.get("$default")
+    params = default.get("params", {}) if isinstance(default, dict) else {}
+    if params.get("senderAddress") == [MSG_SENDER]:
+        del params["senderAddress"]
+        node["cases"] = {MSG_SENDER: {"label": "The SwapProxy contract, not you"},
+                         **cases}
+    return node
+
+
+# The command layouts are those of this router, so no other one is accepted.
+PROXY_ROUTER = "0x23617e59a5925b2a4bf75d73ff6711cd0b29de85"
+write("swap-proxy.json", "Uniswap", "SwapProxy",
+      ["0x02e5be68d46dac0b524905bff209cf47ee6db2a9"], {
+          "execute(address router,address token,uint256 amount,bytes commands,bytes[] inputs,uint256 deadline)": {
+              "intent": "Swap through SwapProxy",
+              "fields": [
+                  field("router", "Router check",
+                        visible={"mustMatch": [PROXY_ROUTER]}),
+                  address("router", "Router"),
+                  token("amount", "Send", "token"),
+                  inside_proxy(router_commands(True, "0x7f")),
+                  date("deadline", "Valid until"),
+              ]}}, ALLOW_REVERT)
+
+
+# ---- Zodiac Roles -----------------------------------------------------------
+
+# The call is made by the Safe the module is attached to, which the calldata
+# does not name.
+write("zodiac-roles.json", "Gnosis Guild", "Roles", [
+    "0x4805a4608449a14d76fb3ab55ed9190155cdc0cb",
+    "0x6d403019acdc3b1fbad428ebc93b779a28a4a968",
+    "0xbdba16ee8600a5af27eec88e00abed7eb09413ab",
+    "0xcd8fd10d64160136972fdafb0f6b017e199b056e",
+    "0x4ea71943cfc50e5083997e8382af0a112d917636",
+    "0xa658aba603d2399908a964d2267bb4d31a656896",
+    "0xa3a9f8d1e7c417d29e768b7af4f2484bbd60df52",
+    "0x73680c77cc77b1b10ee862d61241646a8359b3b2",
+], {
+    "execTransactionWithRole(address to,uint256 value,bytes data,uint8 operation,bytes32 roleKey,bool shouldRevert)": {
+        "intent": "Execute with a role",
+        "fields": [
+            field("operation", "Operation", "enum",
+                  {"$ref": "$.metadata.enums.operation"}),
+            address("to", "To"),
+            field("value", "Value", "amount"),
+            field("data", "Transaction", "calldata", {
+                "calleePath": "to", "amountPath": "value",
+                "operation": OPERATION}),
+            field("roleKey", "Role"),
+            field("shouldRevert", "Revert if the call fails"),
+        ]}}, {"enums": {"operation": {"0": "Call", "1": "Delegate call"}}})
+
+
+# ---- Seaport ----------------------------------------------------------------
+
+# Only the two functions the registry descriptor lacks. Item types: 0 native,
+# 1 ERC-20, 2 ERC-721, 3 ERC-1155, 4 and 5 NFTs chosen by a Merkle root.
+def item(path, side, extra):
+    def by_type(at, label, cases):
+        return switch(at, label, "itemType", {**cases, "$default": "reject"})
+
+    native = fmt_case(field("startAmount", "", "amount"))
+    erc20 = fmt_case(token("startAmount", "", "token"))
+    count = {"format": "raw"}
+    nft = {"format": "nftName", "params": {"collectionPath": "token"}}
+    fungible = {"label": "None"}
+    chosen = {"label": "Any accepted by the order"}
+
+    def amount(at, label):
+        return by_type(at, label, {
+            "0x00": native, "0x01": {"format": "tokenAmount",
+                                     "params": {"tokenPath": "token"}},
+            "0x02": count, "0x03": count, "0x04": count, "0x05": count})
+
+    return {"path": path, "fields": [
+        by_type("itemType", side, {
+            "0x00": {"label": "ETH"}, "0x01": {"label": "Token"},
+            "0x02": {"label": "NFT"}, "0x03": {"label": "Multi-token"},
+            "0x04": {"label": "NFT"}, "0x05": {"label": "Multi-token"}}),
+        address("token", "Contract") | {"visible": {"ifNotIn": [ZERO]}},
+        by_type("identifierOrCriteria", "Token ID", {
+            "0x00": fungible, "0x01": fungible, "0x02": nft, "0x03": nft,
+            "0x04": chosen, "0x05": chosen}),
+        amount("startAmount", "Amount"),
+        amount("endAmount", "Amount at end of order"),
+        *extra,
+    ]}
+
+
+ORDER_PARAMETERS = (
+    "(address offerer,address zone,(uint8 itemType,address token,uint256 identifierOrCriteria,uint256 startAmount,uint256 endAmount)[] offer,"
+    "(uint8 itemType,address token,uint256 identifierOrCriteria,uint256 startAmount,uint256 endAmount,address recipient)[] consideration,"
+    "uint8 orderType,uint256 startTime,uint256 endTime,bytes32 zoneHash,uint256 salt,bytes32 conduitKey,uint256 totalOriginalConsiderationItems) parameters")
+ADVANCED = f"({ORDER_PARAMETERS},uint120 numerator,uint120 denominator,bytes signature,bytes extraData)[] orders"
+RESOLVERS = "(uint256 orderIndex,uint8 side,uint256 index,uint256 identifier,bytes32[] criteriaProof)[] criteriaResolvers"
+COMPONENTS = "(uint256 orderIndex,uint256 itemIndex)"
+
+orders = {"path": "orders.[]", "label": "Order", "fields": [
+    address("parameters.offerer", "Offered by"),
+    item("parameters.offer.[]", "Gives", []),
+    item("parameters.consideration.[]", "Asks for",
+         [address("recipient", "Paid to")]),
+    field("numerator", "Part to fill"),
+    field("denominator", "Out of"),
+    date("parameters.endTime", "Order expires"),
+]}
+
+write("seaport.json", "OpenSea", "Seaport",
+      ["0x0000000000000068f116a894984e2db1123eb395"], {
+          f"fulfillAvailableAdvancedOrders({ADVANCED},{RESOLVERS},{COMPONENTS}[][] offerFulfillments,{COMPONENTS}[][] considerationFulfillments,bytes32 fulfillerConduitKey,address recipient,uint256 maximumFulfilled)": {
+              "intent": "Fill the orders that are still open",
+              "fields": [orders,
+                         field("criteriaResolvers.[].identifier", "NFT chosen"),
+                         field("maximumFulfilled", "Fill at most"),
+                         address("recipient", "Send items to")
+                         | {"visible": {"ifNotIn": [ZERO]}}]},
+          f"matchAdvancedOrders({ADVANCED},{RESOLVERS},({COMPONENTS}[] offerComponents,{COMPONENTS}[] considerationComponents)[] fulfillments,address recipient)": {
+              "intent": "Match orders with each other",
+              "fields": [orders,
+                         field("criteriaResolvers.[].identifier", "NFT chosen"),
+                         address("recipient", "Send what is left to")
+                         | {"visible": {"ifNotIn": [ZERO]}}]},
+      })

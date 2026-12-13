@@ -1505,3 +1505,139 @@ Fee rate: Unknown
 Second fee: Unknown
 Valid until: 2026-12-13 08:10:00Z
 Recipient: 0xd5C38205Cf30EA91B1Dde17aaf42766AC84a91FC
+
+## 0xce6dde53204c3297ad2a6559f48398801751bfe3606e0a354f637c49e7bc6f7e
+Router: 0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85
+Send: 207971772 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
+[]
+  May fail: no
+  [Command (V3 swap exact input)]
+    Amount in: 207971772 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
+    Minimum out: 55724512330254982416782 0x8fe815417913a93ea99049fc0718ee1647a2a07c
+    Recipient: 0x49719D256A5eA16bFa579ea16E95bea9fa41A452
+    Paid by the SwapProxy: false
+Valid until: 2026-12-13 21:10:58Z
+
+## 0xb7bb22fa7a4f2835ed8ec6775e323f1630b208905528f79c4691976e9f3be582
+Router: 0x23617e59A5925b2A4Bf75d73ff6711cD0b29De85
+Send: 444394273 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
+[]
+  May fail: no
+  [Command (Uniswap v4 swap)]
+    []
+      [Action (Swap exact input (multi-hop))]
+        Amount in: 444394273 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
+        Minimum out: 443326701 0xdac17f958d2ee523a2206206994597c13d831ec7
+      [Action (Pay into pool)]
+        Amount: Entire open debt
+        Token: 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48
+        Paid by the SwapProxy: false
+      [Action (Withdraw from pool)]
+        Amount: Entire open credit
+        Token: 0xdAC17F958D2ee523a2206206994597C13D831ec7
+        Recipient: 0x1a7D2879A97Bc2Dfc5a8a5Aabd5F99959dcb3E36
+Valid until: 2026-12-13 21:26:46Z
+
+## 0x169fd8de64ff048ccd79ee535a57a7ad0d58ea745452f9f44daab293b901f28b
+Operation: Call
+To: 0xC36442b4a4522E871399CD717aBDD847Ab11FE88
+Value: 0 ETH
+Transaction: 0xfc6f7865000000000000000000000000000000000000000000000000000000000015a5460000000000000000000000005a4dd5e21729cdd49faa8e059e3b9ba5bc4753c100000000000000000000000000000000ffffffffffffffffffffffffffffffff00000000000000000000000000000000ffffffffffffffffffffffffffffffff
+  <CALL>
+  !NO_DESCRIPTOR
+Role: 0x4c505f4f50455241544f52000000000000000000000000000000000000000000
+Revert if the call fails: true
+
+## 0x628bf266ac46b3f48d5600fb0f18d73f84adbe64bafab67d46f00985b69efefb
+[Order]
+  Offered by: 0xA34510C6D6e78eC4De33E3C87B537A65ad8F1BFB
+  []
+    Gives: NFT
+    Contract: 0x092DcB79a47fB5d9C9f082daE58a6cBfCfC68b50
+    Token ID: 1003060076019
+    Amount: 1
+    Amount at end of order: 1
+  []
+    Asks for: ETH
+    Token ID: None
+    Amount: 86130000000000 ETH
+    Amount at end of order: 86130000000000 ETH
+    Paid to: 0xA34510C6D6e78eC4De33E3C87B537A65ad8F1BFB
+    Asks for: ETH
+    Token ID: None
+    Amount: 870000000000 ETH
+    Amount at end of order: 870000000000 ETH
+    Paid to: 0x0000a26b00c1F0DF003000390027140000fAa719
+  Part to fill: 1
+  Out of: 1
+  Order expires: 2026-12-20 20:49:32Z
+  Offered by: 0xA34510C6D6e78eC4De33E3C87B537A65ad8F1BFB
+  []
+    Gives: NFT
+    Contract: 0x092DcB79a47fB5d9C9f082daE58a6cBfCfC68b50
+    Token ID: 1011027184021
+    Amount: 1
+    Amount at end of order: 1
+  []
+    Asks for: ETH
+    Token ID: None
+    Amount: 86130000000000 ETH
+    Amount at end of order: 86130000000000 ETH
+    Paid to: 0xA34510C6D6e78eC4De33E3C87B537A65ad8F1BFB
+    Asks for: ETH
+    Token ID: None
+    Amount: 870000000000 ETH
+    Amount at end of order: 870000000000 ETH
+    Paid to: 0x0000a26b00c1F0DF003000390027140000fAa719
+  Part to fill: 1
+  Out of: 1
+  Order expires: 2026-12-20 20:49:33Z
+[NFT chosen]
+Fill at most: 2
+Send items to: 0x4b780f932313F70173Af6618DbEd2406e5c95907
+
+## 0x461986d5da28620ad34d5daa8f366a940c53df923d578188272ea7a164135966
+[Order]
+  Offered by: 0x5Fd1abd3C8F8959dda65fBad5579f3b4ec413971
+  []
+    Gives: Token
+    Contract: 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2
+    Token ID: None
+    Amount: 600000000000000 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
+    Amount at end of order: 600000000000000 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
+  []
+    Asks for: NFT
+    Contract: 0x48355CE6ba377D06335Be9499fEaf735948484BC
+    Token ID: Any accepted by the order
+    Amount: 1
+    Amount at end of order: 1
+    Paid to: 0x5Fd1abd3C8F8959dda65fBad5579f3b4ec413971
+    Asks for: Token
+    Contract: 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2
+    Token ID: None
+    Amount: 6000000000000 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
+    Amount at end of order: 6000000000000 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
+    Paid to: 0x0000a26b00c1F0DF003000390027140000fAa719
+  Part to fill: 1
+  Out of: 1
+  Order expires: 2026-12-14 18:51:02Z
+  Offered by: 0x79Dd4Bd1aa9856cD052cE79746E3257Ab23Fc3d4
+  []
+    Gives: NFT
+    Contract: 0x48355CE6ba377D06335Be9499fEaf735948484BC
+    Token ID: 1541
+    Amount: 1
+    Amount at end of order: 1
+  []
+    Asks for: Token
+    Contract: 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2
+    Token ID: None
+    Amount: 594000000000000 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
+    Amount at end of order: 594000000000000 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2
+    Paid to: 0x79Dd4Bd1aa9856cD052cE79746E3257Ab23Fc3d4
+  Part to fill: 1
+  Out of: 1
+  Order expires: 2026-12-14 18:51:02Z
+[]
+  NFT chosen: 1541
+Send what is left to: 0x79Dd4Bd1aa9856cD052cE79746E3257Ab23Fc3d4

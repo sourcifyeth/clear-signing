@@ -1,0 +1,679 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "Seaport",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0x0000000000000068f116a894984e2db1123eb395"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "OpenSea",
+    "contractName": "Seaport"
+  },
+  "display": {
+    "formats": {
+      "fulfillAvailableAdvancedOrders(((address offerer,address zone,(uint8 itemType,address token,uint256 identifierOrCriteria,uint256 startAmount,uint256 endAmount)[] offer,(uint8 itemType,address token,uint256 identifierOrCriteria,uint256 startAmount,uint256 endAmount,address recipient)[] consideration,uint8 orderType,uint256 startTime,uint256 endTime,bytes32 zoneHash,uint256 salt,bytes32 conduitKey,uint256 totalOriginalConsiderationItems) parameters,uint120 numerator,uint120 denominator,bytes signature,bytes extraData)[] orders,(uint256 orderIndex,uint8 side,uint256 index,uint256 identifier,bytes32[] criteriaProof)[] criteriaResolvers,(uint256 orderIndex,uint256 itemIndex)[][] offerFulfillments,(uint256 orderIndex,uint256 itemIndex)[][] considerationFulfillments,bytes32 fulfillerConduitKey,address recipient,uint256 maximumFulfilled)": {
+        "intent": "Fill the orders that are still open",
+        "fields": [
+          {
+            "path": "orders.[]",
+            "label": "Order",
+            "fields": [
+              {
+                "path": "parameters.offerer",
+                "label": "Offered by",
+                "format": "addressName"
+              },
+              {
+                "path": "parameters.offer.[]",
+                "fields": [
+                  {
+                    "path": "itemType",
+                    "label": "Gives",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "label": "ETH"
+                        },
+                        "0x01": {
+                          "label": "Token"
+                        },
+                        "0x02": {
+                          "label": "NFT"
+                        },
+                        "0x03": {
+                          "label": "Multi-token"
+                        },
+                        "0x04": {
+                          "label": "NFT"
+                        },
+                        "0x05": {
+                          "label": "Multi-token"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "token",
+                    "label": "Contract",
+                    "format": "addressName",
+                    "visible": {
+                      "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+                    }
+                  },
+                  {
+                    "path": "identifierOrCriteria",
+                    "label": "Token ID",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "label": "None"
+                        },
+                        "0x01": {
+                          "label": "None"
+                        },
+                        "0x02": {
+                          "format": "nftName",
+                          "params": {
+                            "collectionPath": "token"
+                          }
+                        },
+                        "0x03": {
+                          "format": "nftName",
+                          "params": {
+                            "collectionPath": "token"
+                          }
+                        },
+                        "0x04": {
+                          "label": "Any accepted by the order"
+                        },
+                        "0x05": {
+                          "label": "Any accepted by the order"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "startAmount",
+                    "label": "Amount",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "format": "amount"
+                        },
+                        "0x01": {
+                          "format": "tokenAmount",
+                          "params": {
+                            "tokenPath": "token"
+                          }
+                        },
+                        "0x02": {
+                          "format": "raw"
+                        },
+                        "0x03": {
+                          "format": "raw"
+                        },
+                        "0x04": {
+                          "format": "raw"
+                        },
+                        "0x05": {
+                          "format": "raw"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "endAmount",
+                    "label": "Amount at end of order",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "format": "amount"
+                        },
+                        "0x01": {
+                          "format": "tokenAmount",
+                          "params": {
+                            "tokenPath": "token"
+                          }
+                        },
+                        "0x02": {
+                          "format": "raw"
+                        },
+                        "0x03": {
+                          "format": "raw"
+                        },
+                        "0x04": {
+                          "format": "raw"
+                        },
+                        "0x05": {
+                          "format": "raw"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "path": "parameters.consideration.[]",
+                "fields": [
+                  {
+                    "path": "itemType",
+                    "label": "Asks for",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "label": "ETH"
+                        },
+                        "0x01": {
+                          "label": "Token"
+                        },
+                        "0x02": {
+                          "label": "NFT"
+                        },
+                        "0x03": {
+                          "label": "Multi-token"
+                        },
+                        "0x04": {
+                          "label": "NFT"
+                        },
+                        "0x05": {
+                          "label": "Multi-token"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "token",
+                    "label": "Contract",
+                    "format": "addressName",
+                    "visible": {
+                      "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+                    }
+                  },
+                  {
+                    "path": "identifierOrCriteria",
+                    "label": "Token ID",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "label": "None"
+                        },
+                        "0x01": {
+                          "label": "None"
+                        },
+                        "0x02": {
+                          "format": "nftName",
+                          "params": {
+                            "collectionPath": "token"
+                          }
+                        },
+                        "0x03": {
+                          "format": "nftName",
+                          "params": {
+                            "collectionPath": "token"
+                          }
+                        },
+                        "0x04": {
+                          "label": "Any accepted by the order"
+                        },
+                        "0x05": {
+                          "label": "Any accepted by the order"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "startAmount",
+                    "label": "Amount",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "format": "amount"
+                        },
+                        "0x01": {
+                          "format": "tokenAmount",
+                          "params": {
+                            "tokenPath": "token"
+                          }
+                        },
+                        "0x02": {
+                          "format": "raw"
+                        },
+                        "0x03": {
+                          "format": "raw"
+                        },
+                        "0x04": {
+                          "format": "raw"
+                        },
+                        "0x05": {
+                          "format": "raw"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "endAmount",
+                    "label": "Amount at end of order",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "format": "amount"
+                        },
+                        "0x01": {
+                          "format": "tokenAmount",
+                          "params": {
+                            "tokenPath": "token"
+                          }
+                        },
+                        "0x02": {
+                          "format": "raw"
+                        },
+                        "0x03": {
+                          "format": "raw"
+                        },
+                        "0x04": {
+                          "format": "raw"
+                        },
+                        "0x05": {
+                          "format": "raw"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "recipient",
+                    "label": "Paid to",
+                    "format": "addressName"
+                  }
+                ]
+              },
+              {
+                "path": "numerator",
+                "label": "Part to fill",
+                "format": "raw"
+              },
+              {
+                "path": "denominator",
+                "label": "Out of",
+                "format": "raw"
+              },
+              {
+                "path": "parameters.endTime",
+                "label": "Order expires",
+                "format": "date",
+                "params": {
+                  "encoding": "timestamp"
+                }
+              }
+            ]
+          },
+          {
+            "path": "criteriaResolvers.[].identifier",
+            "label": "NFT chosen",
+            "format": "raw"
+          },
+          {
+            "path": "maximumFulfilled",
+            "label": "Fill at most",
+            "format": "raw"
+          },
+          {
+            "path": "recipient",
+            "label": "Send items to",
+            "format": "addressName",
+            "visible": {
+              "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+            }
+          }
+        ]
+      },
+      "matchAdvancedOrders(((address offerer,address zone,(uint8 itemType,address token,uint256 identifierOrCriteria,uint256 startAmount,uint256 endAmount)[] offer,(uint8 itemType,address token,uint256 identifierOrCriteria,uint256 startAmount,uint256 endAmount,address recipient)[] consideration,uint8 orderType,uint256 startTime,uint256 endTime,bytes32 zoneHash,uint256 salt,bytes32 conduitKey,uint256 totalOriginalConsiderationItems) parameters,uint120 numerator,uint120 denominator,bytes signature,bytes extraData)[] orders,(uint256 orderIndex,uint8 side,uint256 index,uint256 identifier,bytes32[] criteriaProof)[] criteriaResolvers,((uint256 orderIndex,uint256 itemIndex)[] offerComponents,(uint256 orderIndex,uint256 itemIndex)[] considerationComponents)[] fulfillments,address recipient)": {
+        "intent": "Match orders with each other",
+        "fields": [
+          {
+            "path": "orders.[]",
+            "label": "Order",
+            "fields": [
+              {
+                "path": "parameters.offerer",
+                "label": "Offered by",
+                "format": "addressName"
+              },
+              {
+                "path": "parameters.offer.[]",
+                "fields": [
+                  {
+                    "path": "itemType",
+                    "label": "Gives",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "label": "ETH"
+                        },
+                        "0x01": {
+                          "label": "Token"
+                        },
+                        "0x02": {
+                          "label": "NFT"
+                        },
+                        "0x03": {
+                          "label": "Multi-token"
+                        },
+                        "0x04": {
+                          "label": "NFT"
+                        },
+                        "0x05": {
+                          "label": "Multi-token"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "token",
+                    "label": "Contract",
+                    "format": "addressName",
+                    "visible": {
+                      "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+                    }
+                  },
+                  {
+                    "path": "identifierOrCriteria",
+                    "label": "Token ID",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "label": "None"
+                        },
+                        "0x01": {
+                          "label": "None"
+                        },
+                        "0x02": {
+                          "format": "nftName",
+                          "params": {
+                            "collectionPath": "token"
+                          }
+                        },
+                        "0x03": {
+                          "format": "nftName",
+                          "params": {
+                            "collectionPath": "token"
+                          }
+                        },
+                        "0x04": {
+                          "label": "Any accepted by the order"
+                        },
+                        "0x05": {
+                          "label": "Any accepted by the order"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "startAmount",
+                    "label": "Amount",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "format": "amount"
+                        },
+                        "0x01": {
+                          "format": "tokenAmount",
+                          "params": {
+                            "tokenPath": "token"
+                          }
+                        },
+                        "0x02": {
+                          "format": "raw"
+                        },
+                        "0x03": {
+                          "format": "raw"
+                        },
+                        "0x04": {
+                          "format": "raw"
+                        },
+                        "0x05": {
+                          "format": "raw"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "endAmount",
+                    "label": "Amount at end of order",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "format": "amount"
+                        },
+                        "0x01": {
+                          "format": "tokenAmount",
+                          "params": {
+                            "tokenPath": "token"
+                          }
+                        },
+                        "0x02": {
+                          "format": "raw"
+                        },
+                        "0x03": {
+                          "format": "raw"
+                        },
+                        "0x04": {
+                          "format": "raw"
+                        },
+                        "0x05": {
+                          "format": "raw"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "path": "parameters.consideration.[]",
+                "fields": [
+                  {
+                    "path": "itemType",
+                    "label": "Asks for",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "label": "ETH"
+                        },
+                        "0x01": {
+                          "label": "Token"
+                        },
+                        "0x02": {
+                          "label": "NFT"
+                        },
+                        "0x03": {
+                          "label": "Multi-token"
+                        },
+                        "0x04": {
+                          "label": "NFT"
+                        },
+                        "0x05": {
+                          "label": "Multi-token"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "token",
+                    "label": "Contract",
+                    "format": "addressName",
+                    "visible": {
+                      "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+                    }
+                  },
+                  {
+                    "path": "identifierOrCriteria",
+                    "label": "Token ID",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "label": "None"
+                        },
+                        "0x01": {
+                          "label": "None"
+                        },
+                        "0x02": {
+                          "format": "nftName",
+                          "params": {
+                            "collectionPath": "token"
+                          }
+                        },
+                        "0x03": {
+                          "format": "nftName",
+                          "params": {
+                            "collectionPath": "token"
+                          }
+                        },
+                        "0x04": {
+                          "label": "Any accepted by the order"
+                        },
+                        "0x05": {
+                          "label": "Any accepted by the order"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "startAmount",
+                    "label": "Amount",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "format": "amount"
+                        },
+                        "0x01": {
+                          "format": "tokenAmount",
+                          "params": {
+                            "tokenPath": "token"
+                          }
+                        },
+                        "0x02": {
+                          "format": "raw"
+                        },
+                        "0x03": {
+                          "format": "raw"
+                        },
+                        "0x04": {
+                          "format": "raw"
+                        },
+                        "0x05": {
+                          "format": "raw"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "endAmount",
+                    "label": "Amount at end of order",
+                    "switch": {
+                      "expression": "itemType",
+                      "cases": {
+                        "0x00": {
+                          "format": "amount"
+                        },
+                        "0x01": {
+                          "format": "tokenAmount",
+                          "params": {
+                            "tokenPath": "token"
+                          }
+                        },
+                        "0x02": {
+                          "format": "raw"
+                        },
+                        "0x03": {
+                          "format": "raw"
+                        },
+                        "0x04": {
+                          "format": "raw"
+                        },
+                        "0x05": {
+                          "format": "raw"
+                        },
+                        "$default": "reject"
+                      }
+                    }
+                  },
+                  {
+                    "path": "recipient",
+                    "label": "Paid to",
+                    "format": "addressName"
+                  }
+                ]
+              },
+              {
+                "path": "numerator",
+                "label": "Part to fill",
+                "format": "raw"
+              },
+              {
+                "path": "denominator",
+                "label": "Out of",
+                "format": "raw"
+              },
+              {
+                "path": "parameters.endTime",
+                "label": "Order expires",
+                "format": "date",
+                "params": {
+                  "encoding": "timestamp"
+                }
+              }
+            ]
+          },
+          {
+            "path": "criteriaResolvers.[].identifier",
+            "label": "NFT chosen",
+            "format": "raw"
+          },
+          {
+            "path": "recipient",
+            "label": "Send what is left to",
+            "format": "addressName",
+            "visible": {
+              "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
