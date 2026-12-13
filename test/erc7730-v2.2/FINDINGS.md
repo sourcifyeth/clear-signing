@@ -1,7 +1,7 @@
 # ERC-7730 2.2.0 prototype: what it showed about the spec
 
 Implemented against the text of ethereum/ERCs PR 1925, with descriptors for
-eleven contract families run over mainnet transactions.
+twelve contract families run over mainnet transactions.
 
 ## Spec problems found, and how each was settled
 
@@ -60,6 +60,29 @@ exchange are not shown: their offset is counted from a word the router adds.
 amount plus the fee equals the amount sent, except in 8 of 2,999 transactions,
 all in ETH, which send more than that. The destination recipient sits in
 bridge-specific bytes and is not shown.
+
+## OKX DexRouter
+
+Its token words carry flags in the upper bytes. A byte slice, `.[-20:]`, reads
+the address, so the pool routing never has to be decoded.
+
+The router takes a fee that the arguments do not mention. It reads words
+appended after them, and in 624 of 1,811 sampled transactions the fee is
+charged on top of the amount sent. The descriptor reads the rate from
+`@.data.[-32:]`, and a second rate from `@.data.[-96:]` when there are two
+recipients. All rates matched a separate decode of 1,586 transactions, and
+amounts were checked against a sample of receipts.
+
+- The router searches backwards for the fee word and skips words it does not
+  know. A descriptor reads fixed positions, so a word appended after the fee
+  hides the rate. The rows then say that up to 3% may still be charged, which
+  is the contract's limit. This was found by reading the contract, not by
+  sending such a transaction.
+- With three or more recipients no rate is shown.
+- The `unxswap` functions do not name the output token, so the minimum is a raw
+  number. `uniswapV3SwapTo` and the wrap functions are not described.
+- A label with `"intent": "warning"` is reported as `REJECTED_BY_DESCRIPTOR`,
+  although the row is shown.
 
 ## Example descriptors
 

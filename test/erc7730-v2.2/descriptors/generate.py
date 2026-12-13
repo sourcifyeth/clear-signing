@@ -1021,3 +1021,85 @@ write("metabridge.json", "MetaMask", "MetaBridge",
                   address(word(4, True), "Destination token"),
                   address(word(0, True), "Bridge contract"),
               ]}})
+
+
+# ---- OKX DexRouter ----------------------------------------------------------
+
+# Token words carry flags in their upper bytes, so the address is the last 20
+# bytes. The router reads words appended after the arguments, the last of which
+# usually names a fee: flag (6 bytes), rate in 1e-9 (6), recipient (20). It
+# searches backwards for that word, so these fixed positions can miss it; the
+# contract caps the fee at 3%.
+OKX_ETH = [ZERO, "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"]
+FLAGS = {kind: [f"0x{p}0afc2{d}" for d in ("aaa", "bbb")]
+         for kind, p in (("one", "3ca2"), ("two", "2222"), ("many", "8888"))}
+ALL_FLAGS = [f for group in FLAGS.values() for f in group]
+
+
+def by_flag(path, label, cases, default):
+    return switch(path, label, "@.data.[-32:-26]",
+                  {**cases, "$default": {"label": default}})
+
+
+def rate(label):
+    return {"format": "customEncoding", "params": {"type": "object", "entries": [
+        {"name": "rate", "label": label, "format": "unit",
+         "params": {"base": "%", "decimals": 7},
+         "schema": {"type": "packed_uint", "length": 6}}]}}
+
+
+def okx_fee():
+    on_top = {"label": "Charged on top of the amount sent"}
+    from_output = {"label": "Taken from the amount received"}
+    many = {"label": "Three or more, up to 3% in total", "intent": "warning"}
+    return [
+        by_flag("@.data.[-32:-26]", "Router fee",
+                {f: on_top if f.endswith("aaa") else from_output
+                 for f in ALL_FLAGS},
+                "No fee found. Up to 3% may still be charged"),
+        by_flag("@.data.[-26:-20]", "Fee rate",
+                {f: rate("Fee rate") for f in ALL_FLAGS}, "Unknown"),
+        by_flag("@.data.[-90:-84]", "Second fee",
+                {**{f: {"label": "None"} for f in FLAGS["one"]},
+                 **{f: rate("Second fee rate") for f in FLAGS["two"]},
+                 **{f: many for f in FLAGS["many"]}}, "Unknown"),
+    ]
+
+
+def okx_amount(path, label, token_path):
+    return field(path, label, "tokenAmount",
+                 {"tokenPath": token_path, "nativeCurrencyAddress": OKX_ETH})
+
+
+def okx_recipient(path):
+    return address(path, "Recipient") | {"visible": {"ifNotIn": [ZERO]}}
+
+
+BASE_REQUEST = ("(uint256 fromToken,address toToken,uint256 fromTokenAmount,"
+                "uint256 minReturnAmount,uint256 deadLine) baseRequest")
+ROUTER_PATHS = ("(address[] mixAdapters,address[] assetTo,uint256[] rawData,"
+                "bytes[] extraData,uint256 fromToken)[] paths")
+dag = [okx_amount("baseRequest.fromTokenAmount", "Send",
+                  "baseRequest.fromToken.[-20:]"),
+       okx_amount("baseRequest.minReturnAmount", "Receive at least",
+                  "baseRequest.toToken"),
+       *okx_fee(),
+       date("baseRequest.deadLine", "Valid until")]
+# The output token is read from the last pool on chain, so it cannot be named.
+unx = [okx_amount("amount", "Send", "srcToken.[-20:]"),
+       field("minReturn", "Receive at least (raw units)"),
+       address("pools.[-1].[-20:]", "Last pool"),
+       *okx_fee()]
+
+write("dexrouter.json", "OKX", "DexRouter",
+      ["0x8feab81d36e7576107d5de0758c1b839be31b4f6"], {
+          f"dagSwapTo(uint256 orderId,address receiver,{BASE_REQUEST},{ROUTER_PATHS})": {
+              "intent": "Swap",
+              "fields": dag + [okx_recipient("receiver")]},
+          f"dagSwapByOrderId(uint256 orderId,{BASE_REQUEST},{ROUTER_PATHS})": {
+              "intent": "Swap", "fields": dag},
+          "unxswapTo(uint256 srcToken,uint256 amount,uint256 minReturn,address receiver,bytes32[] pools)": {
+              "intent": "Swap", "fields": unx + [okx_recipient("receiver")]},
+          "unxswapByOrderId(uint256 srcToken,uint256 amount,uint256 minReturn,bytes32[] pools)": {
+              "intent": "Swap", "fields": unx},
+      })

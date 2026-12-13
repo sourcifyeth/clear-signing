@@ -1457,3 +1457,51 @@ Fee: 1749888 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
 Destination chain: Chain 999
 Destination token: 0xb88339CB7199b77E23DB6E890353E22632Ba630f
 Bridge contract: 0xAcdDAC6C77318B615f7F6fB9bb67c6833e9c05f1
+
+## 0xb905f6ca09087c37402d4f5d17278b61cb4a883e75a28fbd23d3823e0af826b5
+Send: 11661323 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
+Receive at least: 7723846658901865 ETH
+Router fee: Taken from the amount received
+[Fee rate]
+  Fee rate: 0.055%
+[Second fee]
+  Second fee rate: 0.045%
+Valid until: 2026-12-13 20:34:53Z
+Recipient: 0x79C60da7Ede0ACa8D2e320370eA50C52DEaE418b
+
+## 0xecb998474c3f2649775e5d2858ab29d071068972bf48b93b95026953d9b3686e
+Send: 347025000000000000 ETH
+Receive at least (raw units): 392845305962142
+Last pool: 0xBF00C4EAce0C7c0e014f73077b4511b832f315B3
+Router fee: Charged on top of the amount sent
+[Fee rate]
+  Fee rate: 0.85%
+Second fee: None
+
+## 0x4b8cc1e4e6d4bc68e2a052e1ce9e3af88bbf11ad8d1f4d5a3afaf334b053c539
+Send: 272782428119635 ETH
+Receive at least: 9253449450722833253 0x56072c95faa701256059aa122697b133aded9279
+Router fee: Charged on top of the amount sent
+[Fee rate]
+  Fee rate: 0.85%
+Second fee: None
+Valid until: 2026-12-13 14:52:50Z
+
+## 0xeef63ae125b17d7fb5f1c3fe7f21e302d19d2aeedac0fbf860e36458b96e7a32
+Send: 7065563884686930 ETH
+Receive at least (raw units): 111228710915995
+Last pool: 0x7C88c57Ba1b86f2b90818C5c9d0946187bA691F9
+Router fee: Charged on top of the amount sent
+[Fee rate]
+  Fee rate: 0.5%
+Second fee: None
+Recipient: 0x714F123AfE213c4CA4D60EFe80C73020A09ce5f1
+
+## 0x9f99adb82a7afb2ad97b10bdb9af00b206f8ca8bb6484c60c7dc6d89eb525e69
+Send: 984196745 0xdac17f958d2ee523a2206206994597c13d831ec7
+Receive at least: 982745870 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
+Router fee: No fee found. Up to 3% may still be charged
+Fee rate: Unknown
+Second fee: Unknown
+Valid until: 2026-12-13 08:10:00Z
+Recipient: 0xd5C38205Cf30EA91B1Dde17aaf42766AC84a91FC
