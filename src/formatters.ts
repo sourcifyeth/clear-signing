@@ -17,11 +17,10 @@ import type {
   Warning,
 } from "./types.js";
 import type { ArgumentValue, ResolvePath } from "./descriptor.js";
-import {
-  resolveMetadataEntry,
-  resolveMetadataValue,
-  resolvedToAddress,
-} from "./descriptor.js";
+import { invalidDescriptor } from "./errors.js";
+import { resolveOperation } from "./extended.js";
+import { applyMask } from "./switch.js";
+import { resolveMetadataValue, resolvedToAddress } from "./descriptor.js";
 import {
   bytesToUnsignedBigInt,
   bytesToHex,
@@ -739,7 +738,13 @@ export function formatEnum(
 ): RenderFieldResult {
   if (value.type !== "uint" && value.type !== "int" && value.type !== "bool")
     return typeMismatch(value, "uint, int or bool", "enum");
-  const label = resolveEnumLabel(field, value.value.toString(), metadata);
+  const masked = field.params?.mask
+    ? applyMask(
+        value.type === "bool" ? { type: "int", value: 0n } : value,
+        field.params.mask,
+      )
+    : value;
+  const label = resolveEnumLabel(field, masked, metadata);
   if (!label) {
     return {
       rendered: renderRaw(value),
@@ -752,24 +757,41 @@ export function formatEnum(
   return { rendered: label };
 }
 
+/** The number an enum key stands for, or undefined if it can't match. */
+function enumKey(key: string): bigint | undefined {
+  const lower = key.toLowerCase();
+  if (lower === "true") return 1n;
+  if (lower === "false") return 0n;
+  return /^(-?\d+|0x[0-9a-f]+)$/.test(lower) ? BigInt(lower) : undefined;
+}
+
 /**
- * Resolve an enum label from a metadata map using a string key.
- * Returns undefined when the reference or map can't be resolved.
- *
- * The exact key is tried first, then a case-insensitive match — so a `bool`
- * value (`"true"`/`"false"`) resolves against capitalized keys like
- * `{ "True": ..., "False": ... }`.
+ * The label of the enum at `reference` for an integer or boolean. Keys match by
+ * value (`"11"`, `"0x0b"`), so two keys for one value make the enum invalid.
  */
 export function resolveEnumLabel(
   field: FieldFormatOptions,
-  key: string,
+  value: ArgumentValue,
   metadata: DescriptorMetadata | undefined,
 ): string | undefined {
-  const params = field.params ?? {};
-  const reference = params.$ref;
+  const reference = field.params?.$ref;
   if (typeof reference !== "string") return undefined;
+  if (value.type !== "uint" && value.type !== "int" && value.type !== "bool") {
+    return undefined;
+  }
+  const entries = resolveMetadataValue(metadata, reference);
+  if (!entries || typeof entries !== "object") return undefined;
 
-  const label = resolveMetadataEntry(metadata, reference, key);
+  const labels = new Map<bigint, unknown>();
+  for (const [key, label] of Object.entries(entries)) {
+    const number = enumKey(key);
+    if (number === undefined) continue;
+    if (labels.has(number)) {
+      invalidDescriptor(`Two keys of '${reference}' match ${number}`);
+    }
+    labels.set(number, label);
+  }
+  const label = labels.get(BigInt(value.value));
   return typeof label === "string" ? label : undefined;
 }
 
@@ -863,7 +885,20 @@ async function formatCalldata(
     };
   }
 
+  const params = fieldOptions.params ?? {};
   const selector = resolveSelectorParam(fieldOptions, resolvePath);
+  const namesSelector =
+    params.selector !== undefined || params.selectorPath !== undefined;
+  if (params.selector !== undefined && params.selectorPath !== undefined) {
+    invalidDescriptor("calldata sets both selector and selectorPath");
+  }
+  if (namesSelector && selector?.length !== 4) {
+    invalidDescriptor("selector or selectorPath must give 4 bytes");
+  }
+  const operation =
+    params.operation === undefined
+      ? undefined
+      : resolveOperation(params.operation, resolvePath);
   const data = selector
     ? bytesToHex(new Uint8Array([...selector, ...value.bytes]))
     : bytesToHex(value.bytes);
@@ -874,11 +909,13 @@ async function formatCalldata(
   if (amount !== undefined) tx.value = amount;
   if (spender !== undefined) tx.from = spender;
 
-  const result = await formatCalldata(tx);
+  // A plain value transfer has no calldata to describe.
+  const result = data === "0x" ? {} : await formatCalldata(tx);
 
   const embedded: EmbeddedCalldata = {
     display: result,
     callee: toChecksumAddress(hexToBytes(callee)),
+    ...(operation && { operation }),
   };
   if (chainId !== containerChainId) embedded.chainId = chainId;
 

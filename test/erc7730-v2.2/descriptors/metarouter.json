@@ -1,0 +1,2248 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "Metarouter",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0x0fef9e88a7b76bcdbf451780c6774fe32965ee98"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "Dromos",
+    "contractName": "Metarouter",
+    "enums": {
+      "allowRevert": {
+        "0x00": "no",
+        "0x80": "yes"
+      }
+    }
+  },
+  "display": {
+    "formats": {
+      "execute(bytes commands,bytes[] inputs,uint256 deadline)": {
+        "intent": "Metarouter batch",
+        "fields": [
+          {
+            "iteration": "bundled",
+            "fields": [
+              {
+                "path": "commands.[]",
+                "label": "May fail",
+                "format": "enum",
+                "params": {
+                  "$ref": "$.metadata.enums.allowRevert",
+                  "mask": "0x80"
+                }
+              },
+              {
+                "path": "inputs.[]",
+                "label": "Command",
+                "switch": {
+                  "expression": {
+                    "path": "commands.[$index]",
+                    "mask": "0x7f"
+                  },
+                  "cases": {
+                    "0x00": {
+                      "((address[] pools,address tokenIn,(uint8 mode,uint256 value) amountIn,bool payerIsUser,uint256 minAmountOut,address recipient) p)": {
+                        "intent": "CL swap exact input",
+                        "fields": [
+                          {
+                            "path": "~.p.amountIn.value",
+                            "label": "Amount in",
+                            "switch": {
+                              "expression": "~.p.amountIn.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.tokenIn",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.minAmountOut",
+                            "label": "Minimum out (output token units)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.pools.[]",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.payerIsUser",
+                            "label": "Paid by you",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x01": {
+                      "((address[] pools,address tokenIn,uint256 amountOut,bool payerIsUser,uint256 maxAmountIn,address recipient) p)": {
+                        "intent": "CL swap exact output",
+                        "fields": [
+                          {
+                            "path": "~.p.maxAmountIn",
+                            "label": "Maximum in",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.tokenIn",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.amountOut",
+                            "label": "Amount out (output token units)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.pools.[]",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.payerIsUser",
+                            "label": "Paid by you",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x08": {
+                      "((address[] pools,address tokenIn,(uint8 mode,uint256 value) amountIn,bool payerIsUser,uint256 minAmountOut,address recipient) p)": {
+                        "intent": "V2 swap exact input",
+                        "fields": [
+                          {
+                            "path": "~.p.amountIn.value",
+                            "label": "Amount in",
+                            "switch": {
+                              "expression": "~.p.amountIn.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.tokenIn",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.minAmountOut",
+                            "label": "Minimum out (output token units)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.pools.[]",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.payerIsUser",
+                            "label": "Paid by you",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x09": {
+                      "((address[] pools,address tokenIn,uint256 amountOut,bool payerIsUser,uint256 maxAmountIn,address recipient) p)": {
+                        "intent": "V2 swap exact output",
+                        "fields": [
+                          {
+                            "path": "~.p.maxAmountIn",
+                            "label": "Maximum in",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.tokenIn",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.amountOut",
+                            "label": "Amount out (output token units)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.pools.[]",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.payerIsUser",
+                            "label": "Paid by you",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x04": {
+                      "(address token,address recipient,uint256 minAmount)": {
+                        "intent": "Sweep remaining balance",
+                        "fields": [
+                          {
+                            "path": "~.minAmount",
+                            "label": "At least",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.token",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x05": {
+                      "(address token,address recipient,(uint8 mode,uint256 value) spend)": {
+                        "intent": "Transfer",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x0b": {
+                      "((uint8 mode,uint256 value) spend)": {
+                        "intent": "Wrap ETH",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "amount"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x0c": {
+                      "(address recipient,(uint8 mode,uint256 value) spend)": {
+                        "intent": "Unwrap WETH",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "amount"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x0e": {
+                      "(address asset,address owner,uint256 minBalance)": {
+                        "intent": "Require a minimum balance",
+                        "fields": [
+                          {
+                            "path": "~.minBalance",
+                            "label": "At least",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.asset",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.owner",
+                            "label": "Holder",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x0f": {
+                      "(address token,(uint8 mode,uint256 value) spend)": {
+                        "intent": "Pull tokens from you",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x34": {
+                      "(address collection,uint256 tokenId,address recipient)": {
+                        "intent": "Transfer NFT",
+                        "fields": [
+                          {
+                            "path": "~.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.collection",
+                            "label": "Collection",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x22": {
+                      "((address factory,address tokenA,address tokenB,bool createPool,(uint8 mode,uint256 value) spendA,(uint8 mode,uint256 value) spendB,bool payerAIsUser,bool payerBIsUser,uint256 amountAMin,uint256 amountBMin,address recipient,uint256 liquidityMin) p)": {
+                        "intent": "Add liquidity",
+                        "fields": [
+                          {
+                            "path": "~.p.spendA.value",
+                            "label": "Deposit A",
+                            "switch": {
+                              "expression": "~.p.spendA.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.tokenA",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.spendB.value",
+                            "label": "Deposit B",
+                            "switch": {
+                              "expression": "~.p.spendB.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.tokenB",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amountAMin",
+                            "label": "Minimum A",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.tokenA",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.amountBMin",
+                            "label": "Minimum B",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.tokenB",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.factory",
+                            "label": "Factory",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x23": {
+                      "((address pool,(uint8 mode,uint256 value) lpSpend,bool payerIsUser,uint256 amount0Min,uint256 amount1Min,address recipient) p)": {
+                        "intent": "Remove liquidity",
+                        "fields": [
+                          {
+                            "path": "~.p.lpSpend.value",
+                            "label": "LP tokens",
+                            "switch": {
+                              "expression": "~.p.lpSpend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.pool",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amount0Min",
+                            "label": "Minimum token 0",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.amount1Min",
+                            "label": "Minimum token 1",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.pool",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x24": {
+                      "((address factory,address token0,address token1,int24 tickSpacing,int24 tickLower,int24 tickUpper,(uint8 mode,uint256 value) spend0,(uint8 mode,uint256 value) spend1,bool payerIsUser0,bool payerIsUser1,uint256 amount0Min,uint256 amount1Min,address recipient,uint160 sqrtPriceX96,uint256 deadline) p)": {
+                        "intent": "Mint CL position",
+                        "fields": [
+                          {
+                            "path": "~.p.spend0.value",
+                            "label": "Deposit 0",
+                            "switch": {
+                              "expression": "~.p.spend0.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.token0",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.spend1.value",
+                            "label": "Deposit 1",
+                            "switch": {
+                              "expression": "~.p.spend1.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.token1",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amount0Min",
+                            "label": "Minimum 0",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.token0",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.amount1Min",
+                            "label": "Minimum 1",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.token1",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.tickLower",
+                            "label": "Lower tick",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.tickUpper",
+                            "label": "Upper tick",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.deadline",
+                            "label": "Valid until",
+                            "format": "date",
+                            "params": {
+                              "encoding": "timestamp"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x25": {
+                      "((address factory,uint256 tokenId,(uint8 mode,uint256 value) spend0,(uint8 mode,uint256 value) spend1,bool payerIsUser0,bool payerIsUser1,uint256 amount0Min,uint256 amount1Min,uint256 deadline) p)": {
+                        "intent": "Increase CL liquidity",
+                        "fields": [
+                          {
+                            "path": "~.p.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.spend0.value",
+                            "label": "Deposit 0",
+                            "switch": {
+                              "expression": "~.p.spend0.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "raw"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.spend1.value",
+                            "label": "Deposit 1",
+                            "switch": {
+                              "expression": "~.p.spend1.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "raw"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amount0Min",
+                            "label": "Minimum token 0",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.amount1Min",
+                            "label": "Minimum token 1",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.deadline",
+                            "label": "Valid until",
+                            "format": "date",
+                            "params": {
+                              "encoding": "timestamp"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x26": {
+                      "(address factory,(uint256 tokenId,uint128 liquidity,uint256 amount0Min,uint256 amount1Min,uint256 deadline) p,bool decreaseAll)": {
+                        "intent": "Decrease CL liquidity",
+                        "fields": [
+                          {
+                            "path": "~.p.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.liquidity",
+                            "label": "Liquidity",
+                            "switch": {
+                              "expression": "~.decreaseAll",
+                              "cases": {
+                                "0x01": {
+                                  "label": "All of it"
+                                },
+                                "0x00": {
+                                  "format": "raw"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amount0Min",
+                            "label": "Minimum token 0",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.amount1Min",
+                            "label": "Minimum token 1",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x27": {
+                      "(address factory,(uint256 tokenId,address recipient,uint128 amount0Max,uint128 amount1Max) p)": {
+                        "intent": "Collect CL fees",
+                        "fields": [
+                          {
+                            "path": "~.p.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x28": {
+                      "(address factory,uint256 tokenId)": {
+                        "intent": "Burn CL position",
+                        "fields": [
+                          {
+                            "path": "~.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x29": {
+                      "(address gauge,bytes payload)": {
+                        "intent": "Stake in gauge",
+                        "fields": [
+                          {
+                            "path": "~.gauge",
+                            "label": "Gauge",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.payload",
+                            "label": "Position or amount (encoded)",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x2a": {
+                      "(address gauge,bytes payload,bool allowPenalty)": {
+                        "intent": "Unstake from gauge",
+                        "fields": [
+                          {
+                            "path": "~.gauge",
+                            "label": "Gauge",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.payload",
+                            "label": "Position or amount (encoded)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.allowPenalty",
+                            "label": "Accept penalty",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x2d": {
+                      "(address gauge,address recipient,uint256[] tokenIds,bool allowPenalty)": {
+                        "intent": "Claim gauge rewards",
+                        "fields": [
+                          {
+                            "path": "~.gauge",
+                            "label": "Gauge",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.tokenIds.[]",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.allowPenalty",
+                            "label": "Accept penalty",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x2f": {
+                      "(address pool,address recipient,bool claimRouterFees)": {
+                        "intent": "Claim V2 pool fees",
+                        "fields": [
+                          {
+                            "path": "~.pool",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x30": {
+                      "((uint8 mode,uint256 value) spend,bool payerIsUser,uint48 stakingWeeks,bool isPermanent,address recipient)": {
+                        "intent": "Create stake",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "raw"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.isPermanent",
+                            "label": "Permanent",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.stakingWeeks",
+                            "label": "Lock duration (weeks)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x32": {
+                      "(uint256 tokenId,uint256 amount,address relay,address recipient)": {
+                        "intent": "Deposit into relay",
+                        "fields": [
+                          {
+                            "path": "~.tokenId",
+                            "label": "Stake",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.amount",
+                            "label": "Amount",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.relay",
+                            "label": "Relay",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x12": {
+                      "((address token,address bridge,(uint8 mode,uint256 value) spend,uint256 messageFee,(uint8 mode,uint256 value) maxFee,uint32 domain,address recipient,(address router,address ism) icaConfig,bytes32 targetRouter) p)": {
+                        "intent": "Bridge tokens",
+                        "fields": [
+                          {
+                            "path": "~.p.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.p.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.domain",
+                            "label": "Destination domain",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient on destination",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.maxFee.value",
+                            "label": "Maximum fee",
+                            "switch": {
+                              "expression": "~.p.maxFee.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.messageFee",
+                            "label": "Message fee",
+                            "format": "amount"
+                          },
+                          {
+                            "path": "~.p.bridge",
+                            "label": "Bridge",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x13": {
+                      "((uint32 domain,bytes32 commitment,uint256 messageFee,uint256 tokenFee,address hook,bytes hookMetadata,(address router,address ism) icaConfig) p)": {
+                        "intent": "Commit to calls on another chain",
+                        "fields": [
+                          {
+                            "path": "~.p.domain",
+                            "label": "Destination domain",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.commitment",
+                            "label": "Hidden calls (hash)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.messageFee",
+                            "label": "Message fee",
+                            "format": "amount"
+                          },
+                          {
+                            "path": "~.p.tokenFee",
+                            "label": "Token fee",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.hook",
+                            "label": "Hook",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.icaConfig.router",
+                            "label": "Account router",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x14": {
+                      "(((uint8 mode,uint256 value) spend,bool payerIsUser,address recipient,uint256 gasLimit,address refundRecipient,uint256 messageFee) p)": {
+                        "intent": "Redeem",
+                        "fields": [
+                          {
+                            "path": "~.p.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.p.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "raw"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.messageFee",
+                            "label": "Message fee",
+                            "format": "amount"
+                          },
+                          {
+                            "path": "~.p.refundRecipient",
+                            "label": "Fee refunds to",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x21": {
+                      "format": "calldata",
+                      "params": {
+                        "calleePath": "@.to",
+                        "selector": "0x24856bc3"
+                      }
+                    },
+                    "$default": "reject"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "path": "deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "execute(bytes commands,bytes[] inputs)": {
+        "intent": "Sub-plan",
+        "fields": [
+          {
+            "iteration": "bundled",
+            "fields": [
+              {
+                "path": "commands.[]",
+                "label": "May fail",
+                "format": "enum",
+                "params": {
+                  "$ref": "$.metadata.enums.allowRevert",
+                  "mask": "0x80"
+                }
+              },
+              {
+                "path": "inputs.[]",
+                "label": "Command",
+                "switch": {
+                  "expression": {
+                    "path": "commands.[$index]",
+                    "mask": "0x7f"
+                  },
+                  "cases": {
+                    "0x00": {
+                      "((address[] pools,address tokenIn,(uint8 mode,uint256 value) amountIn,bool payerIsUser,uint256 minAmountOut,address recipient) p)": {
+                        "intent": "CL swap exact input",
+                        "fields": [
+                          {
+                            "path": "~.p.amountIn.value",
+                            "label": "Amount in",
+                            "switch": {
+                              "expression": "~.p.amountIn.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.tokenIn",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.minAmountOut",
+                            "label": "Minimum out (output token units)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.pools.[]",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.payerIsUser",
+                            "label": "Paid by you",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x01": {
+                      "((address[] pools,address tokenIn,uint256 amountOut,bool payerIsUser,uint256 maxAmountIn,address recipient) p)": {
+                        "intent": "CL swap exact output",
+                        "fields": [
+                          {
+                            "path": "~.p.maxAmountIn",
+                            "label": "Maximum in",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.tokenIn",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.amountOut",
+                            "label": "Amount out (output token units)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.pools.[]",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.payerIsUser",
+                            "label": "Paid by you",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x08": {
+                      "((address[] pools,address tokenIn,(uint8 mode,uint256 value) amountIn,bool payerIsUser,uint256 minAmountOut,address recipient) p)": {
+                        "intent": "V2 swap exact input",
+                        "fields": [
+                          {
+                            "path": "~.p.amountIn.value",
+                            "label": "Amount in",
+                            "switch": {
+                              "expression": "~.p.amountIn.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.tokenIn",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.minAmountOut",
+                            "label": "Minimum out (output token units)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.pools.[]",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.payerIsUser",
+                            "label": "Paid by you",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x09": {
+                      "((address[] pools,address tokenIn,uint256 amountOut,bool payerIsUser,uint256 maxAmountIn,address recipient) p)": {
+                        "intent": "V2 swap exact output",
+                        "fields": [
+                          {
+                            "path": "~.p.maxAmountIn",
+                            "label": "Maximum in",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.tokenIn",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.amountOut",
+                            "label": "Amount out (output token units)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.pools.[]",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.payerIsUser",
+                            "label": "Paid by you",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x04": {
+                      "(address token,address recipient,uint256 minAmount)": {
+                        "intent": "Sweep remaining balance",
+                        "fields": [
+                          {
+                            "path": "~.minAmount",
+                            "label": "At least",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.token",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x05": {
+                      "(address token,address recipient,(uint8 mode,uint256 value) spend)": {
+                        "intent": "Transfer",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x0b": {
+                      "((uint8 mode,uint256 value) spend)": {
+                        "intent": "Wrap ETH",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "amount"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x0c": {
+                      "(address recipient,(uint8 mode,uint256 value) spend)": {
+                        "intent": "Unwrap WETH",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "amount"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x0e": {
+                      "(address asset,address owner,uint256 minBalance)": {
+                        "intent": "Require a minimum balance",
+                        "fields": [
+                          {
+                            "path": "~.minBalance",
+                            "label": "At least",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.asset",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.owner",
+                            "label": "Holder",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x0f": {
+                      "(address token,(uint8 mode,uint256 value) spend)": {
+                        "intent": "Pull tokens from you",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x34": {
+                      "(address collection,uint256 tokenId,address recipient)": {
+                        "intent": "Transfer NFT",
+                        "fields": [
+                          {
+                            "path": "~.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.collection",
+                            "label": "Collection",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x22": {
+                      "((address factory,address tokenA,address tokenB,bool createPool,(uint8 mode,uint256 value) spendA,(uint8 mode,uint256 value) spendB,bool payerAIsUser,bool payerBIsUser,uint256 amountAMin,uint256 amountBMin,address recipient,uint256 liquidityMin) p)": {
+                        "intent": "Add liquidity",
+                        "fields": [
+                          {
+                            "path": "~.p.spendA.value",
+                            "label": "Deposit A",
+                            "switch": {
+                              "expression": "~.p.spendA.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.tokenA",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.spendB.value",
+                            "label": "Deposit B",
+                            "switch": {
+                              "expression": "~.p.spendB.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.tokenB",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amountAMin",
+                            "label": "Minimum A",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.tokenA",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.amountBMin",
+                            "label": "Minimum B",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.tokenB",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.factory",
+                            "label": "Factory",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x23": {
+                      "((address pool,(uint8 mode,uint256 value) lpSpend,bool payerIsUser,uint256 amount0Min,uint256 amount1Min,address recipient) p)": {
+                        "intent": "Remove liquidity",
+                        "fields": [
+                          {
+                            "path": "~.p.lpSpend.value",
+                            "label": "LP tokens",
+                            "switch": {
+                              "expression": "~.p.lpSpend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.pool",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amount0Min",
+                            "label": "Minimum token 0",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.amount1Min",
+                            "label": "Minimum token 1",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.pool",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x24": {
+                      "((address factory,address token0,address token1,int24 tickSpacing,int24 tickLower,int24 tickUpper,(uint8 mode,uint256 value) spend0,(uint8 mode,uint256 value) spend1,bool payerIsUser0,bool payerIsUser1,uint256 amount0Min,uint256 amount1Min,address recipient,uint160 sqrtPriceX96,uint256 deadline) p)": {
+                        "intent": "Mint CL position",
+                        "fields": [
+                          {
+                            "path": "~.p.spend0.value",
+                            "label": "Deposit 0",
+                            "switch": {
+                              "expression": "~.p.spend0.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.token0",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.spend1.value",
+                            "label": "Deposit 1",
+                            "switch": {
+                              "expression": "~.p.spend1.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.token1",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amount0Min",
+                            "label": "Minimum 0",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.token0",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.amount1Min",
+                            "label": "Minimum 1",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.p.token1",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.p.tickLower",
+                            "label": "Lower tick",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.tickUpper",
+                            "label": "Upper tick",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.deadline",
+                            "label": "Valid until",
+                            "format": "date",
+                            "params": {
+                              "encoding": "timestamp"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x25": {
+                      "((address factory,uint256 tokenId,(uint8 mode,uint256 value) spend0,(uint8 mode,uint256 value) spend1,bool payerIsUser0,bool payerIsUser1,uint256 amount0Min,uint256 amount1Min,uint256 deadline) p)": {
+                        "intent": "Increase CL liquidity",
+                        "fields": [
+                          {
+                            "path": "~.p.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.spend0.value",
+                            "label": "Deposit 0",
+                            "switch": {
+                              "expression": "~.p.spend0.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "raw"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.spend1.value",
+                            "label": "Deposit 1",
+                            "switch": {
+                              "expression": "~.p.spend1.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "raw"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amount0Min",
+                            "label": "Minimum token 0",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.amount1Min",
+                            "label": "Minimum token 1",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.deadline",
+                            "label": "Valid until",
+                            "format": "date",
+                            "params": {
+                              "encoding": "timestamp"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x26": {
+                      "(address factory,(uint256 tokenId,uint128 liquidity,uint256 amount0Min,uint256 amount1Min,uint256 deadline) p,bool decreaseAll)": {
+                        "intent": "Decrease CL liquidity",
+                        "fields": [
+                          {
+                            "path": "~.p.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.liquidity",
+                            "label": "Liquidity",
+                            "switch": {
+                              "expression": "~.decreaseAll",
+                              "cases": {
+                                "0x01": {
+                                  "label": "All of it"
+                                },
+                                "0x00": {
+                                  "format": "raw"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.amount0Min",
+                            "label": "Minimum token 0",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.amount1Min",
+                            "label": "Minimum token 1",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x27": {
+                      "(address factory,(uint256 tokenId,address recipient,uint128 amount0Max,uint128 amount1Max) p)": {
+                        "intent": "Collect CL fees",
+                        "fields": [
+                          {
+                            "path": "~.p.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x28": {
+                      "(address factory,uint256 tokenId)": {
+                        "intent": "Burn CL position",
+                        "fields": [
+                          {
+                            "path": "~.tokenId",
+                            "label": "Position",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x29": {
+                      "(address gauge,bytes payload)": {
+                        "intent": "Stake in gauge",
+                        "fields": [
+                          {
+                            "path": "~.gauge",
+                            "label": "Gauge",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.payload",
+                            "label": "Position or amount (encoded)",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x2a": {
+                      "(address gauge,bytes payload,bool allowPenalty)": {
+                        "intent": "Unstake from gauge",
+                        "fields": [
+                          {
+                            "path": "~.gauge",
+                            "label": "Gauge",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.payload",
+                            "label": "Position or amount (encoded)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.allowPenalty",
+                            "label": "Accept penalty",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x2d": {
+                      "(address gauge,address recipient,uint256[] tokenIds,bool allowPenalty)": {
+                        "intent": "Claim gauge rewards",
+                        "fields": [
+                          {
+                            "path": "~.gauge",
+                            "label": "Gauge",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.tokenIds.[]",
+                            "label": "Position",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.allowPenalty",
+                            "label": "Accept penalty",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x2f": {
+                      "(address pool,address recipient,bool claimRouterFees)": {
+                        "intent": "Claim V2 pool fees",
+                        "fields": [
+                          {
+                            "path": "~.pool",
+                            "label": "Pool",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x30": {
+                      "((uint8 mode,uint256 value) spend,bool payerIsUser,uint48 stakingWeeks,bool isPermanent,address recipient)": {
+                        "intent": "Create stake",
+                        "fields": [
+                          {
+                            "path": "~.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "raw"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.isPermanent",
+                            "label": "Permanent",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.stakingWeeks",
+                            "label": "Lock duration (weeks)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x32": {
+                      "(uint256 tokenId,uint256 amount,address relay,address recipient)": {
+                        "intent": "Deposit into relay",
+                        "fields": [
+                          {
+                            "path": "~.tokenId",
+                            "label": "Stake",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.amount",
+                            "label": "Amount",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.relay",
+                            "label": "Relay",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x12": {
+                      "((address token,address bridge,(uint8 mode,uint256 value) spend,uint256 messageFee,(uint8 mode,uint256 value) maxFee,uint32 domain,address recipient,(address router,address ism) icaConfig,bytes32 targetRouter) p)": {
+                        "intent": "Bridge tokens",
+                        "fields": [
+                          {
+                            "path": "~.p.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.p.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.domain",
+                            "label": "Destination domain",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient on destination",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.maxFee.value",
+                            "label": "Maximum fee",
+                            "switch": {
+                              "expression": "~.p.maxFee.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.p.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.messageFee",
+                            "label": "Message fee",
+                            "format": "amount"
+                          },
+                          {
+                            "path": "~.p.bridge",
+                            "label": "Bridge",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x13": {
+                      "((uint32 domain,bytes32 commitment,uint256 messageFee,uint256 tokenFee,address hook,bytes hookMetadata,(address router,address ism) icaConfig) p)": {
+                        "intent": "Commit to calls on another chain",
+                        "fields": [
+                          {
+                            "path": "~.p.domain",
+                            "label": "Destination domain",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.commitment",
+                            "label": "Hidden calls (hash)",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.messageFee",
+                            "label": "Message fee",
+                            "format": "amount"
+                          },
+                          {
+                            "path": "~.p.tokenFee",
+                            "label": "Token fee",
+                            "format": "raw"
+                          },
+                          {
+                            "path": "~.p.hook",
+                            "label": "Hook",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.icaConfig.router",
+                            "label": "Account router",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x14": {
+                      "(((uint8 mode,uint256 value) spend,bool payerIsUser,address recipient,uint256 gasLimit,address refundRecipient,uint256 messageFee) p)": {
+                        "intent": "Redeem",
+                        "fields": [
+                          {
+                            "path": "~.p.spend.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.p.spend.mode",
+                              "cases": {
+                                "0x00": {
+                                  "format": "raw"
+                                },
+                                "0x01": {
+                                  "format": "unit",
+                                  "params": {
+                                    "base": "% of balance",
+                                    "decimals": 4
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.p.recipient",
+                            "label": "Recipient",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.p.messageFee",
+                            "label": "Message fee",
+                            "format": "amount"
+                          },
+                          {
+                            "path": "~.p.refundRecipient",
+                            "label": "Fee refunds to",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x21": {
+                      "format": "calldata",
+                      "params": {
+                        "calleePath": "@.to",
+                        "selector": "0x24856bc3"
+                      }
+                    },
+                    "$default": "reject"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

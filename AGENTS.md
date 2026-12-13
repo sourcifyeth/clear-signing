@@ -25,6 +25,12 @@ src/
 ├── github-registry-client.ts   # I/O layer: GitHub raw/API URL construction and fetch helpers
 ├── github-registry-index.ts    # In-memory index built from the GitHub registry file tree
 ├── filesystem.ts               # Separate entry point (/filesystem): Node-only filesystem resolver
+├── layout.ts                   # ERC-7730 2.2.0: customEncoding decoding into the value store
+├── extended.ts                 # 2.2.0 field kinds: customEncoding, switch, interaction, operation
+├── dispatch.ts                 # 2.2.0: top-level switch (command tables keyed by calldata)
+├── switch.ts                   # Matching values against `cases`, `mask`
+├── scope.ts                    # 2.2.0 path scopes: `~`, `$index`, decoded value store
+├── errors.ts                   # FormatError, thrown to abandon a clear-signing view
 ├── builder.ts                  # Separate entry point (/builder): input models, buildCalldata()
 └── builder.types.ts            # Public types of the builder entry point
 

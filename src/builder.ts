@@ -725,6 +725,22 @@ export function buildCalldata(
   }
 }
 
+/**
+ * ABI-encode a call from a canonical signature and positional values.
+ * Returns undefined if the values do not fit the signature.
+ */
+export function encodeCall(
+  signature: string,
+  values: unknown[],
+): string | undefined {
+  const parsed = parseFunctionSignatureKey(signature);
+  if (!parsed || parsed.inputs.length !== values.length) return undefined;
+  const inputs = nameInputs(parsed.inputs);
+  const named = Object.fromEntries(inputs.map((x, i) => [x.name, values[i]]));
+  const result = buildCalldata({ signature } as InputModel, named);
+  return "data" in result ? result.data : undefined;
+}
+
 /** Add to each error the path of the model field that takes the bad value. */
 function withFieldPaths(
   errors: BuildInputError[],
