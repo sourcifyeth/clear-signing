@@ -377,8 +377,19 @@ function parseParam(param: string): FunctionInput {
 
   // Non-tuple: "type" or "type name" or "type[] name"
   const spaceIdx = param.indexOf(" ");
-  if (spaceIdx === -1) return { type: param, name: "" };
-  return { type: param.slice(0, spaceIdx), name: param.slice(spaceIdx + 1) };
+  if (spaceIdx === -1) return { type: canonicalType(param), name: "" };
+  return {
+    type: canonicalType(param.slice(0, spaceIdx)),
+    name: param.slice(spaceIdx + 1),
+  };
+}
+
+/**
+ * Replace the aliases `uint` and `int` with `uint256` and `int256`. The
+ * selector uses the canonical type.
+ */
+function canonicalType(type: string): string {
+  return type.replace(/^(u?int)(?=\[|$)/, "$1256");
 }
 
 /** Extract leading array brackets and trailing name from post-tuple remainder. */

@@ -112,7 +112,46 @@ export interface InputField {
    * needed to build the call.
    */
   hidden?: boolean;
+
+  /**
+   * True for an input that no descriptor field covers. The builder appends
+   * it after the descriptor fields, with the parameter name as `label`. It
+   * has no `format` and no `params`.
+   */
+  appended?: boolean;
 }
+
+/**
+ * A parameter of the function signature, in the shape of an ABI JSON
+ * parameter.
+ */
+export interface InputParameter {
+  /**
+   * Parameter name in the signature. An unnamed parameter is `param<i>`,
+   * also in {@link InputField.path} and in the `values` of `buildCalldata`.
+   */
+  name: string;
+  /**
+   * Canonical Solidity type, e.g. `uint256` or `address[]`. A tuple is
+   * `tuple`, `tuple[]` or `tuple[k]` with its members in `components`.
+   */
+  type: string;
+  components?: InputParameter[];
+}
+
+/**
+ * One step of a path that `resolveInputPath` resolves:
+ * - `parameter`: the parameter at `position` (from 0) of the function or of
+ *   the tuple of the step before;
+ * - `element`: an element of the array of the step before. `index` is absent
+ *   for each element (`.[]`). A negative `index` counts from the end;
+ * - `slice`: a byte slice of the value of the step before (`.[-20:]`). It is
+ *   always the last step.
+ */
+export type InputPathStep =
+  | { kind: "parameter"; position: number }
+  | { kind: "element"; index?: number }
+  | { kind: "slice"; start?: number; end?: number };
 
 /** A descriptor field group in an {@link InputModel}. */
 export interface InputFieldGroup {
@@ -134,8 +173,14 @@ export interface InputModel {
   metadata?: DisplayModel["metadata"];
   intent?: string | Record<string, string>;
   /**
+   * The parameters of `signature`. Use them with `resolveInputPath` to link
+   * a field to the inputs of another ABI by position: the parameter names
+   * of the descriptor can differ from the names in the ABI.
+   */
+  inputs: InputParameter[];
+  /**
    * Descriptor fields in display order, then the inputs that no field
-   * covers.
+   * covers (`appended: true`).
    */
   fields: (InputField | InputFieldGroup)[];
 }
