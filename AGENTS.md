@@ -118,8 +118,9 @@ docs/
 - **`builder.ts`** — Separate entry point `@ethereum-sourcify/clear-signing/builder`.
   `getCalldataInputModels` resolves the calldata descriptor and returns one
   `InputModel` per function; `buildCalldata` validates the user input and builds the
-  calldata. Contains `buildInputFields` (the field classification, exported for unit
-  tests only), the scalar validation and the ABI encoder (all module-private). See
+  calldata; `resolveInputPath` resolves a model path to positions in
+  `InputModel.inputs`. Contains `buildInputFields` (the field classification,
+  exported for unit tests only), the scalar validation and the ABI encoder (all module-private). See
   [Builder](#builder).
 
 - **`bundled-descriptors.ts`** — Bundled ERC-20 / ERC-721 template descriptors (the
@@ -405,7 +406,7 @@ shared chunk of the ESM build. From shared modules `builder.ts` imports only wha
 the main entry uses anyway (`calldata.ts`: signature parsing, `functionFormats`;
 `resolver.ts`: `resolveCalldataDescriptor`). The builder types (`BuilderOptions`,
 `InputModel`, `InputField`, `InputFieldGroup`, `InputFieldParams`, `InputMapReference`,
-`InputModels`, `BuildInputError`,
+`InputModels`, `InputParameter`, `InputPathStep`, `BuildInputError`,
 `BuildInputErrorCode`) live in `builder.types.ts`, not in `types.ts`, so the main
 entry does not expose them. `builder.ts` re-exports them.
 
@@ -415,10 +416,13 @@ the builder formats nothing, so it has no `externalDataProvider`. The options ho
 only the attestation revocation read uses.
 
 **Input model.** One `InputModel` per `display.formats` key, with the function
-`signature` and `selector`. Its `fields` are the descriptor fields in display order
+`signature`, `selector` and `inputs` (the parsed parameters, named `param<i>` when
+unnamed). Its `fields` are the descriptor fields in display order
 (`buildInputFields`), then the ABI inputs that no field covers, labeled with their
-name. A format whose fields fail (`$ref` error, nested group) gives its warning and
-no model. A descriptor without any function format gives `NO_FORMAT_MATCH`, so
+name and marked `appended: true`. `resolveInputPath(inputs, path)` turns a field
+path or a path param into `InputPathStep`s (parameter positions, array elements, a
+byte slice), so a UI can link the fields to another ABI by position. A format
+whose fields fail (`$ref` error, nested group) gives its warning and no model. A descriptor without any function format gives `NO_FORMAT_MATCH`, so
 the result always has `models` or `warnings`.
 
 **Field classification** (in `buildInputFields`, after `mergeDefinitions`):
@@ -490,7 +494,8 @@ JSON files that define how to display contract interactions:
 
 **`context.contract.abi` is deprecated and removed from the current ERC-7730 spec.** The library
 ignores it. Function descriptors are derived entirely from `display.formats` keys via
-`parseFunctionSignatureKey()` in `calldata.ts`.
+`parseFunctionSignatureKey()` in `calldata.ts`. It replaces the aliases `uint` / `int`
+with `uint256` / `int256`, so the selector and the input types use the canonical types.
 
 **`required` and `excluded` arrays on format entries are also legacy** and not part of the current
 spec. Do not add them to `DescriptorFormatSpec`.
@@ -764,7 +769,7 @@ Tests live in `test/`. Current test files:
 - `test/resolver.spec.ts` — unit tests for the includes merge in `resolver.ts` (`mergeDescriptors`): `__proto__` keys stay own properties at each merge level
 - `test/filesystem.spec.ts` — unit tests for `createFilesystemResolver` in `filesystem.ts`: empty `descriptorDirectory` rejection, descriptor loading and `ENOENT` propagation, attestation loading and `ENOENT → null`, and Windows root `descriptorDirectory` (`/`, `\`) joining without UNC prefixing
 - `test/github-registry-client.spec.ts` — unit tests for the GitHub client I/O layer
-- `test/builder.spec.ts` — unit tests for `builder.ts` (unit tests only): `buildInputFields` field classification (`$ref`, constants, `@.value`, slices, fixed indices, `hidden`, group prefixes, partial tuple coverage, appended inputs, definition errors, nested groups), `getCalldataInputModels` warnings with an in-memory resolver, `buildCalldata` known-answer vectors and every `BuildInputErrorCode`
+- `test/builder.spec.ts` — unit tests for `builder.ts` (unit tests only): `resolveInputPath`, `buildInputFields` field classification (`$ref`, constants, `@.value`, slices, fixed indices, `hidden`, group prefixes, partial tuple coverage, appended inputs, definition errors, nested groups), `getCalldataInputModels` warnings with an in-memory resolver, `buildCalldata` known-answer vectors and every `BuildInputErrorCode`
 - `test/builder/*.spec.ts` — builder end-to-end tests, one file per descriptor owner or topic. They read the descriptors in `test/registry-cases/<owner>/` (and `test/attestations/`) and assert the input models and the built calldata: `paraswap.spec.ts` (byte slices, tuple array, struct group), `lifi.spec.ts` (`.[]` and fixed-index paths), `ekubo.spec.ts` (components and the hidden parent of a tuple array), `aave-lpv2.spec.ts` (enum entries and a metadata constant in params), `trusted-tokens.spec.ts` (bundled ERC-20), `attestations.spec.ts` (attestation policy)
 - `test/erc7730-test-cases/example-main.spec.ts` — ERC-7730 spec test cases using `example-main.json` descriptor (co-located in same directory), including EIP-5792 batch formatting tests
 - `test/erc7730-test-cases/example-array-iteration.spec.ts` — bundled/sequential array iteration tests

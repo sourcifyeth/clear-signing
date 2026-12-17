@@ -16,6 +16,7 @@ No formatting runs, and no `ExternalDataProvider` resolver is called.
 import {
   getCalldataInputModels,
   buildCalldata,
+  resolveInputPath,
 } from "@ethereum-sourcify/clear-signing/builder";
 ```
 
@@ -139,6 +140,9 @@ function renderInput(field: InputField) {
 - `@.value` is the native value of the transaction, not a function argument.
 - `hidden: true` marks a field the descriptor hides in the wallet
   (`visible: "never"`). The function still needs the value.
+- `appended: true` marks an input that no descriptor field covers. The
+  builder appends it after the descriptor fields, with the parameter name as
+  label and without `format` or `params`.
 
 ### Step 3: Collect the user input into `values`
 
@@ -227,6 +231,41 @@ await wallet.sendTransaction({
 All errors are returned at once, so the form can mark every bad input. The
 wallet can then clear sign the transaction with `format()` as usual.
 
+## Link the fields to another ABI
+
+A UI that already has a form for the verified ABI of the contract can show the
+descriptor labels and formats on its own inputs. The parameter names of the
+descriptor can differ from the names in the ABI:
+
+```
+descriptor:   transfer(address _to, uint256 _value)
+verified ABI: transfer(address to, uint256 amount)
+```
+
+So link them by position. `model.inputs` holds the parsed parameters of
+`model.signature` (`name`, canonical `type`, `components`), in the shape of
+ABI JSON parameters. `resolveInputPath` resolves a field `path` or a path
+param to positions in them:
+
+```typescript
+resolveInputPath(model.inputs, "orders.[].amount");
+// [
+//   { kind: "parameter", position: 1 }, // the second parameter, orders
+//   { kind: "element" }, // each element
+//   { kind: "parameter", position: 0 }, // the first member of the tuple
+// ]
+
+resolveInputPath(model.inputs, "path.[-1]");
+// [{ kind: "parameter", position: 2 }, { kind: "element", index: -1 }]
+```
+
+A `parameter` step is a position in the function parameters or in the
+members of the tuple of the step before. An `element` step has the `index` of
+a fixed index (negative counts from the end), or no `index` for each element
+(`.[]`). A byte slice (`.[-20:]`) adds a last `slice` step with `start` and
+`end`. The result is undefined for a path that names no input, and for `@.`
+and `$.` paths.
+
 ## Reference
 
 ### Functions
@@ -234,6 +273,7 @@ wallet can then clear sign the transaction with `format()` as usual.
 ```typescript
 getCalldataInputModels(chainId: number, to: string, opts?: BuilderOptions): Promise<InputModels>
 buildCalldata(model: InputModel, values: Record<string, unknown>): { data: string } | { errors: BuildInputError[] }
+resolveInputPath(inputs: InputParameter[], path: string): InputPathStep[] | undefined
 
 interface BuilderOptions {
   // Descriptor source, the same value as FormatOptions.descriptorResolverOptions.
@@ -257,6 +297,7 @@ interface InputModels {
 interface InputModel {
   signature: string; // display.formats key: the function signature
   selector: string; // 4-byte function selector as hex
+  inputs: InputParameter[]; // the parsed parameters of the signature
   metadata?: {
     owner?: string;
     contractName?: string;
@@ -275,7 +316,19 @@ interface InputField {
   options?: Record<string, string>; // entries of an enum: raw value → label
   constant?: string | number | boolean;
   hidden?: boolean;
+  appended?: boolean; // an input that no descriptor field covers
 }
+
+interface InputParameter {
+  name: string; // an unnamed parameter is param<i>
+  type: string; // canonical type; a tuple is tuple, tuple[] or tuple[k]
+  components?: InputParameter[];
+}
+
+type InputPathStep =
+  | { kind: "parameter"; position: number }
+  | { kind: "element"; index?: number } // no index: each element (.[])
+  | { kind: "slice"; start?: number; end?: number };
 
 // The descriptor params, without `$ref`, with every `$.metadata` value
 // resolved. A map reference is its constant, or an InputMapReference.
@@ -323,10 +376,12 @@ interface BuildInputError {
 | nested field group                                                   | the function gets no model: `UNSUPPORTED_NESTED_FIELD_GROUP` warning                  |
 
 After the descriptor fields, every input that no field covers is appended,
-with its name as label. An input with no covered path at, above or under it is
+with its name as label and `appended: true`. An input with no covered path at, above or under it is
 appended whole. Of a partly covered tuple or tuple array, only the uncovered
 components are appended, e.g. `order.fee` or `orders.[].fee`. An unnamed
-argument uses the name `param<i>` (also its key in `values`).
+argument uses the name `param<i>` (also its key in `values`). The types
+`uint` and `int` in a signature are the aliases of `uint256` and `int256`:
+`type`, `inputs` and the selector use the canonical types.
 
 ### The `values` shape and raw value types
 

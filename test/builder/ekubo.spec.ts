@@ -47,6 +47,40 @@ describe("builder — Ekubo MEVCaptureRouter", () => {
         info: undefined,
       },
       intent: "Multihop swap on Ekubo",
+      inputs: [
+        {
+          name: "s",
+          type: "tuple",
+          components: [
+            {
+              name: "route",
+              type: "tuple[]",
+              components: [
+                {
+                  name: "poolKey",
+                  type: "tuple",
+                  components: [
+                    { name: "token0", type: "address" },
+                    { name: "token1", type: "address" },
+                    { name: "config", type: "bytes32" },
+                  ],
+                },
+                { name: "sqrtRatioLimit", type: "uint96" },
+                { name: "skipAhead", type: "uint256" },
+              ],
+            },
+            {
+              name: "tokenAmount",
+              type: "tuple",
+              components: [
+                { name: "token", type: "address" },
+                { name: "amount", type: "int128" },
+              ],
+            },
+          ],
+        },
+        { name: "calculatedAmountThreshold", type: "int256" },
+      ],
       fields: [
         {
           label: "Specified amount",
@@ -96,7 +130,12 @@ describe("builder — Ekubo MEVCaptureRouter", () => {
         // The descriptor also has the hidden field "Route" for the whole
         // element "s.route.[]". It has other fields inside it, so it is
         // left out.
-        { label: "token", path: "s.tokenAmount.token", type: "address" },
+        {
+          label: "token",
+          path: "s.tokenAmount.token",
+          type: "address",
+          appended: true,
+        },
       ],
     });
 

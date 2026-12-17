@@ -44,6 +44,12 @@ describe("builder — Aave Lending Pool v2", () => {
         },
       },
       intent: "Repay loan",
+      inputs: [
+        { name: "asset", type: "address" },
+        { name: "amount", type: "uint256" },
+        { name: "rateMode", type: "uint256" },
+        { name: "onBehalfOf", type: "address" },
+      ],
       fields: [
         {
           label: "Amount to repay",
@@ -73,7 +79,7 @@ describe("builder — Aave Lending Pool v2", () => {
           format: "addressName",
           params: { types: ["eoa"], sources: ["local", "ens"] },
         },
-        { label: "asset", path: "asset", type: "address" },
+        { label: "asset", path: "asset", type: "address", appended: true },
       ],
     });
   });

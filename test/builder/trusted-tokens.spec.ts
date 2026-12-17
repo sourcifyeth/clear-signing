@@ -42,6 +42,10 @@ describe("builder — bundled ERC-20 via trustedTokens", () => {
           signature: "transfer(address _to, uint256 _value)",
           selector: "0xa9059cbb",
           intent: "Send",
+          inputs: [
+            { name: "_to", type: "address" },
+            { name: "_value", type: "uint256" },
+          ],
           fields: [
             {
               label: "Amount",
@@ -63,6 +67,10 @@ describe("builder — bundled ERC-20 via trustedTokens", () => {
           signature: "approve(address _spender, uint256 _value)",
           selector: "0x095ea7b3",
           intent: "Approve",
+          inputs: [
+            { name: "_spender", type: "address" },
+            { name: "_value", type: "uint256" },
+          ],
           fields: [
             {
               label: "Spender",
