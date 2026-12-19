@@ -1603,6 +1603,28 @@ describe("calldata format", () => {
     });
   });
 
+  it("passes an integer amount constant to the inner transaction", async () => {
+    const mockFormatCalldata = vi.fn().mockResolvedValue({ intent: "test" });
+
+    await renderField(
+      calldataValue,
+      "calldata",
+      { params: { callee: calleeAddr, amount: 0 } },
+      noopResolvePath,
+      1,
+      undefined,
+      undefined,
+      mockFormatCalldata,
+    );
+
+    expect(mockFormatCalldata).toHaveBeenCalledWith({
+      chainId: 1,
+      to: calleeAddr,
+      data: "0xdeadbeef",
+      value: 0n,
+    });
+  });
+
   it("uses chainIdPath to override container chainId", async () => {
     const mockFormatCalldata = vi.fn().mockResolvedValue({ intent: "test" });
 

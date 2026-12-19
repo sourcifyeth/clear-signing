@@ -918,6 +918,10 @@ function resolveAmountParam(
   resolvePath: ResolvePath,
 ): bigint | undefined {
   const params = field.params ?? {};
+  // The schema types the `amount` constant as an integer.
+  if (typeof params.amount === "number") {
+    return Number.isInteger(params.amount) ? BigInt(params.amount) : undefined;
+  }
   const spec = params.amount ?? params.amountPath;
   if (typeof spec !== "string") return undefined;
 

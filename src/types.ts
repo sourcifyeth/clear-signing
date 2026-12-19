@@ -758,7 +758,7 @@ export interface DescriptorFieldFormatParams {
   selectorPath?: string;
   selector?: string | DescriptorMapReference;
   amountPath?: string;
-  amount?: string | DescriptorMapReference;
+  amount?: number | string | DescriptorMapReference;
   spenderPath?: string;
   spender?: string | DescriptorMapReference;
   types?: DescriptorAddressType[];
