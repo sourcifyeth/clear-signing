@@ -566,7 +566,13 @@ function findInput(
  * same function, whose parameter names can differ. It takes the paths of
  * {@link InputField.path} and of path params: `.[]`, fixed indices
  * (`.[-1]`), byte slices (`.[-20:]`) and the `#.` prefix. Returns undefined
- * for a path that names no input, and for `@.` and `$.` paths.
+ * for a path that names no input, and for `@.` and `$.` paths. A byte slice
+ * applies to a single value: a slice on an array or on a tuple
+ * (`orders.[1:3]`) also gives undefined.
+ *
+ * A name resolves to the first parameter with that name at its level. If a
+ * signature repeats a name (`f(uint256 a,uint256 a)`), no path reaches the
+ * later parameter.
  *
  * @example
  * ```typescript
@@ -765,9 +771,13 @@ function unexpectedErrorWarning(error: unknown): Warning {
  *
  * Validates all values and returns every error, or the 0x-hex calldata
  * (selector and ABI-encoded arguments). Never throws.
+ *
+ * It reads only `signature` and `fields` of the model: it parses `signature`
+ * again and does not read `inputs` or `selector`. So a model that is written
+ * by hand needs only these two properties.
  */
 export function buildCalldata(
-  model: InputModel,
+  model: Pick<InputModel, "signature" | "fields"> & Partial<InputModel>,
   values: Record<string, unknown>,
 ): { data: string } | { errors: BuildInputError[] } {
   try {
@@ -804,7 +814,7 @@ export function buildCalldata(
 /** Add to each error the path of the model field that takes the bad value. */
 function withFieldPaths(
   errors: BuildInputError[],
-  model: InputModel,
+  model: Pick<InputModel, "fields">,
 ): BuildInputError[] {
   const fieldPaths = model.fields
     .flatMap((item) => ("fields" in item ? item.fields : [item]))

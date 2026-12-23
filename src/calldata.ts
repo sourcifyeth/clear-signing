@@ -285,6 +285,10 @@ export interface FunctionInput {
  * Per ERC-7730, keys MUST include parameter names and use canonical Solidity types.
  * Commas MUST NOT be followed by spaces; exactly one space between type and name.
  *
+ * ERC-7730 forbids the aliases `uint` and `int`. This parser accepts them on
+ * purpose and reads them as `uint256` and `int256` (see `canonicalType`), so
+ * that the library never hashes the short form into a wrong selector.
+ *
  * Examples:
  *   "deposit()"
  *   "approve(address spender,uint256 value)"
@@ -386,7 +390,8 @@ function parseParam(param: string): FunctionInput {
 
 /**
  * Replace the aliases `uint` and `int` with `uint256` and `int256`. The
- * selector uses the canonical type.
+ * selector uses the canonical type. ERC-7730 forbids the aliases in a key,
+ * but a key that has one must not get the selector of the short form.
  */
 function canonicalType(type: string): string {
   return type.replace(/^(u?int)(?=\[|$)/, "$1256");

@@ -182,6 +182,22 @@ describe("buildInputFields", () => {
     });
   });
 
+  it("does not mark a descriptor field without label and format as appended", () => {
+    const result = fieldsOf(
+      { fields: [{ path: "amount" }] },
+      "f(uint256 amount,address to)",
+    );
+
+    expect(result).toEqual({
+      fields: [
+        // From the descriptor: the label is the parameter name, as for an
+        // appended input, but the field is not appended.
+        { label: "amount", path: "amount", type: "uint256" },
+        { label: "to", path: "to", type: "address", appended: true },
+      ],
+    });
+  });
+
   it("emits @.value as a uint256 input and skips other container paths", () => {
     const result = fieldsOf(
       {
@@ -1082,6 +1098,69 @@ describe("resolveInputPath", () => {
     ]);
   });
 
+  it("resolves the param<i> names of unnamed parameters", async () => {
+    const CAIP = `eip155:${CHAIN_ID}:${CONTRACT}`;
+    const { models } = await getCalldataInputModels(
+      CHAIN_ID,
+      CONTRACT,
+      memoryOpts(
+        { calldataIndex: { [CAIP]: "unnamed.json" } },
+        {
+          "unnamed.json": {
+            context: {
+              contract: {
+                deployments: [{ chainId: CHAIN_ID, address: CONTRACT }],
+              },
+            },
+            display: { formats: { "f(uint256,(address,bool)[])": {} } },
+          },
+        },
+      ),
+    );
+    assert(models);
+    const unnamed = models[0].inputs;
+
+    expect(resolveInputPath(unnamed, "param0")).toEqual([
+      { kind: "parameter", position: 0 },
+    ]);
+    expect(resolveInputPath(unnamed, "param1.[].param1")).toEqual([
+      { kind: "parameter", position: 1 },
+      { kind: "element" },
+      { kind: "parameter", position: 1 },
+    ]);
+    expect(resolveInputPath(unnamed, "param2")).toBeUndefined();
+  });
+
+  it("resolves nested arrays and a byte slice with both ends", () => {
+    const nestedInputs = inputsOf(
+      "g(uint256[][] grid,(uint256 a,bytes b)[][] nested,bytes data)",
+    );
+
+    expect(resolveInputPath(nestedInputs, "grid.[].[0]")).toEqual([
+      { kind: "parameter", position: 0 },
+      { kind: "element" },
+      { kind: "element", index: 0 },
+    ]);
+    expect(resolveInputPath(nestedInputs, "nested.[].[].a")).toEqual([
+      { kind: "parameter", position: 1 },
+      { kind: "element" },
+      { kind: "element" },
+      { kind: "parameter", position: 0 },
+    ]);
+    expect(resolveInputPath(nestedInputs, "data.[4:36]")).toEqual([
+      { kind: "parameter", position: 2 },
+      { kind: "slice", start: 4, end: 36 },
+    ]);
+    // A member needs each array level before it.
+    expect(resolveInputPath(nestedInputs, "nested.[].a")).toBeUndefined();
+  });
+
+  it("resolves a repeated name to the first parameter with that name", () => {
+    expect(resolveInputPath(inputsOf("f(uint256 a,address a)"), "a")).toEqual([
+      { kind: "parameter", position: 0 },
+    ]);
+  });
+
   it("returns undefined for a path that names no input", () => {
     expect(resolveInputPath(inputs, "taker")).toBeUndefined();
     expect(resolveInputPath(inputs, "orders.amount")).toBeUndefined();
@@ -1321,6 +1400,24 @@ describe("buildCalldata", () => {
     });
   });
 
+  it("builds from a model that is written by hand, without inputs", () => {
+    // buildCalldata reads `signature` and `fields` only. These calls must
+    // compile (npm run check:types): `inputs` is not required here, so a
+    // 0.4.x call with `{ signature, selector, fields }` still works.
+    const withSelector = buildCalldata(
+      { signature: "f(uint amount)", selector: "0x00000000", fields: [] },
+      { amount: "1" },
+    );
+    const minimal = buildCalldata(
+      { signature: "f(uint256 amount)", fields: [] },
+      { amount: "1" },
+    );
+
+    // The selector comes from the signature, not from `selector`.
+    expect(withSelector).toEqual({ data: "0xb3de648b" + padInt(1n) });
+    expect(minimal).toEqual(withSelector);
+  });
+
   it("uses param<i> keys for unnamed arguments", () => {
     const result = buildCalldata(calldataModel("f(address,uint256)"), {
       param0: ALICE,
@@ -1529,28 +1626,13 @@ describe("buildCalldata", () => {
         {
           path: "orders.[]",
           fields: [
-            {
-              label: "Amount",
-              path: "orders.[].amount",
-              type: "uint256",
-              appended: true,
-            },
-            {
-              label: "Token",
-              path: "orders.[].token",
-              type: "address",
-              appended: true,
-            },
+            { label: "Amount", path: "orders.[].amount", type: "uint256" },
+            { label: "Token", path: "orders.[].token", type: "address" },
           ],
         },
-        {
-          label: "Order",
-          path: "order",
-          type: "(uint256 fee,address to)",
-          appended: true,
-        },
-        { label: "Kind", path: "kind", type: "uint8", appended: true },
-        { label: "Data", path: "data", type: "bytes", appended: true },
+        { label: "Order", path: "order", type: "(uint256 fee,address to)" },
+        { label: "Kind", path: "kind", type: "uint8" },
+        { label: "Data", path: "data", type: "bytes" },
       ],
     };
 
@@ -1602,18 +1684,8 @@ describe("buildCalldata", () => {
     const model: InputModel = {
       ...calldataModel("f((address token,uint256 amount)[] orders)"),
       fields: [
-        {
-          label: "Amount",
-          path: "orders.[].amount",
-          type: "uint256",
-          appended: true,
-        },
-        {
-          label: "Token",
-          path: "orders.[].token",
-          type: "address",
-          appended: true,
-        },
+        { label: "Amount", path: "orders.[].amount", type: "uint256" },
+        { label: "Token", path: "orders.[].token", type: "address" },
       ],
     };
 

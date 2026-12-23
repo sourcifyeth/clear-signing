@@ -264,7 +264,12 @@ members of the tuple of the step before. An `element` step has the `index` of
 a fixed index (negative counts from the end), or no `index` for each element
 (`.[]`). A byte slice (`.[-20:]`) adds a last `slice` step with `start` and
 `end`. The result is undefined for a path that names no input, and for `@.`
-and `$.` paths.
+and `$.` paths. A byte slice applies to a single value: a slice on an array or
+on a tuple (`orders.[1:3]`) also gives undefined.
+
+A name resolves to the first parameter with that name at its level. If a
+signature repeats a name (`f(uint256 a,uint256 a)`), no path reaches the later
+parameter.
 
 ## Reference
 
@@ -272,7 +277,8 @@ and `$.` paths.
 
 ```typescript
 getCalldataInputModels(chainId: number, to: string, opts?: BuilderOptions): Promise<InputModels>
-buildCalldata(model: InputModel, values: Record<string, unknown>): { data: string } | { errors: BuildInputError[] }
+// model: an InputModel, or only its `signature` and `fields`
+buildCalldata(model: Pick<InputModel, "signature" | "fields"> & Partial<InputModel>, values: Record<string, unknown>): { data: string } | { errors: BuildInputError[] }
 resolveInputPath(inputs: InputParameter[], path: string): InputPathStep[] | undefined
 
 interface BuilderOptions {
@@ -284,7 +290,9 @@ interface BuilderOptions {
 ```
 
 `getCalldataInputModels` never throws. `buildCalldata` is synchronous, needs
-no descriptor and never throws.
+no descriptor and never throws. It reads `signature` and `fields` of the model,
+not `inputs` or `selector`: it parses `signature` again. A model that is
+written by hand needs only these two properties.
 
 ### Types
 
@@ -376,11 +384,12 @@ interface BuildInputError {
 | nested field group                                                   | the function gets no model: `UNSUPPORTED_NESTED_FIELD_GROUP` warning                  |
 
 After the descriptor fields, every input that no field covers is appended,
-with its name as label and `appended: true`. An input with no covered path at, above or under it is
-appended whole. Of a partly covered tuple or tuple array, only the uncovered
-components are appended, e.g. `order.fee` or `orders.[].fee`. An unnamed
-argument uses the name `param<i>` (also its key in `values`). The types
-`uint` and `int` in a signature are the aliases of `uint256` and `int256`:
+with its name as label and `appended: true`. An input with no covered path at,
+above or under it is appended whole. Of a partly covered tuple or tuple array,
+only the uncovered components are appended, e.g. `order.fee` or
+`orders.[].fee`. An unnamed argument uses the name `param<i>` (also its key in
+`values`). ERC-7730 forbids the aliases `uint` and `int` in a signature. The
+library accepts them on purpose and reads them as `uint256` and `int256`:
 `type`, `inputs` and the selector use the canonical types.
 
 ### The `values` shape and raw value types

@@ -175,7 +175,8 @@ export interface InputModel {
   /**
    * The parameters of `signature`. Use them with `resolveInputPath` to link
    * a field to the inputs of another ABI by position: the parameter names
-   * of the descriptor can differ from the names in the ABI.
+   * of the descriptor can differ from the names in the ABI. `buildCalldata`
+   * does not read them: it parses `signature`.
    */
   inputs: InputParameter[];
   /**
