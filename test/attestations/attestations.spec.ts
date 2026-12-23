@@ -630,6 +630,7 @@ describe("attestation policy — format() with the filesystem resolver", () => {
         typedDataIndex: {},
       },
       fetchDescriptor: async () => descriptor,
+      fetchSchema: async () => ({ version: "2.1.0" }),
     };
     const result = await format(tx, {
       descriptorResolverOptions: {
@@ -674,6 +675,7 @@ describe("attestation policy — format() with the filesystem resolver", () => {
 describe("attestation policy — includes resolution", () => {
   const CONTRACT = "0x9876543210987654321098765432109876543210";
   const including: Descriptor = {
+    $schema: "./erc7730-v2.schema.json",
     includes: "./common-included.json",
     context: {
       contract: {
@@ -683,6 +685,7 @@ describe("attestation policy — includes resolution", () => {
     metadata: { owner: "Including Owner" },
   };
   const included: Descriptor = {
+    $schema: "./erc7730-v2.schema.json",
     display: {
       formats: {
         "transfer(address to,uint256 value)": {
@@ -710,6 +713,7 @@ describe("attestation policy — includes resolution", () => {
       },
       fetchAttestation: async (path, attester) =>
         attestations[attestationPathForDescriptor(path, attester)] ?? null,
+      fetchSchema: async () => ({ version: "2.1.0" }),
     };
   }
 
@@ -783,6 +787,7 @@ describe("attestation policy — __proto__ key in an including descriptor", () =
   const TRANSFER_KEY = "transfer(address _to, uint256 _value)";
   // JSON.parse makes "__proto__" an own property. An object literal does not.
   const overlay = JSON.parse(`{
+    "$schema": "./erc7730-v2.schema.json",
     "includes": "./calldata-usdt.json",
     "display": {
       "formats": {
@@ -807,6 +812,7 @@ describe("attestation policy — __proto__ key in an including descriptor", () =
     },
     // The attacker copies the real attestation of the included descriptor.
     fetchAttestation: async () => registryAttestation,
+    fetchSchema: async () => ({ version: "2.1.0" }),
   };
 
   it("rejects the attestation of the included descriptor", async () => {
@@ -844,6 +850,7 @@ describe("attestation policy — resolveTypedDataDescriptor", () => {
   const VERIFYING_CONTRACT = "0x5555555555555555555555555555555555555555";
   const ENCODE_TYPE = "Mail(address to)";
   const eip712Descriptor: Descriptor = {
+    $schema: "./erc7730-v2.schema.json",
     context: {
       eip712: {
         deployments: [{ chainId: CHAIN_ID, address: VERIFYING_CONTRACT }],
@@ -888,6 +895,7 @@ describe("attestation policy — resolveTypedDataDescriptor", () => {
       fetchDescriptor: async () => eip712Descriptor,
       fetchAttestation: async (path, attester) =>
         attestations[attestationPathForDescriptor(path, attester)] ?? null,
+      fetchSchema: async () => ({ version: "2.1.0" }),
     };
   }
 
