@@ -6,7 +6,11 @@
  */
 
 import { describe, it, expect, assert } from "vitest";
-import { buildCalldata, getCalldataInputModels } from "../../src/builder.js";
+import {
+  buildCalldata,
+  getCalldataInputModels,
+  resolveInputPath,
+} from "../../src/builder.js";
 import type { BuilderOptions } from "../../src/builder.types.js";
 import { buildFilesystemResolverOpts } from "../utils.js";
 
@@ -113,6 +117,26 @@ describe("builder — LI.FI LIFIDiamond", () => {
           info: { url: "https://li.fi" },
         },
         intent: "Swap",
+        inputs: [
+          { name: "_transactionId", type: "bytes32" },
+          { name: "_integrator", type: "string" },
+          { name: "_referrer", type: "string" },
+          { name: "_receiver", type: "address" },
+          { name: "_minAmountOut", type: "uint256" },
+          {
+            name: "_swapData",
+            type: "tuple[]",
+            components: [
+              { name: "callTo", type: "address" },
+              { name: "approveTo", type: "address" },
+              { name: "sendingAssetId", type: "address" },
+              { name: "receivingAssetId", type: "address" },
+              { name: "fromAmount", type: "uint256" },
+              { name: "callData", type: "bytes" },
+              { name: "requiresDeposit", type: "bool" },
+            ],
+          },
+        ],
         fields: [
           // "Amount to Send" has the fixed-index path _swapData.[0].fromAmount.
           // It names no whole input, so it is left out, and
@@ -177,16 +201,19 @@ describe("builder — LI.FI LIFIDiamond", () => {
             label: "sendingAssetId",
             path: "_swapData.[].sendingAssetId",
             type: "address",
+            appended: true,
           },
           {
             label: "receivingAssetId",
             path: "_swapData.[].receivingAssetId",
             type: "address",
+            appended: true,
           },
           {
             label: "fromAmount",
             path: "_swapData.[].fromAmount",
             type: "uint256",
+            appended: true,
           },
         ],
       });
@@ -221,6 +248,31 @@ describe("builder — LI.FI LIFIDiamond", () => {
       });
       assert("data" in built);
       expect(built.data).toBe(SWAP_CALLDATA);
+    });
+
+    it("resolves the paths of the model to input positions", async () => {
+      const result = await getCalldataInputModels(
+        CHAIN_ID,
+        CONTRACT,
+        buildOpts(),
+      );
+      const model = result.models?.find((m) => m.selector === "0x5fd9ae2e");
+      assert(model);
+
+      // The tokenPath param of "Minimum to Receive": the last swap element.
+      expect(
+        resolveInputPath(model.inputs, "_swapData.[-1].receivingAssetId"),
+      ).toEqual([
+        { kind: "parameter", position: 5 },
+        { kind: "element", index: -1 },
+        { kind: "parameter", position: 3 },
+      ]);
+      // The field "Swap Data Call Data".
+      expect(resolveInputPath(model.inputs, "_swapData.[].callData")).toEqual([
+        { kind: "parameter", position: 5 },
+        { kind: "element" },
+        { kind: "parameter", position: 5 },
+      ]);
     });
   });
 });

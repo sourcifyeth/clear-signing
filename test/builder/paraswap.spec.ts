@@ -120,6 +120,22 @@ describe("builder — Paraswap AugustusSwapper v6.2", () => {
         selector: "0xd6ed22e6",
         metadata: METADATA,
         intent: "Swap",
+        inputs: [
+          {
+            name: "balancerData",
+            type: "tuple",
+            components: [
+              { name: "fromAmount", type: "uint256" },
+              { name: "toAmount", type: "uint256" },
+              { name: "quotedAmount", type: "uint256" },
+              { name: "metadata", type: "bytes32" },
+              { name: "beneficiaryAndApproveFlag", type: "uint256" },
+            ],
+          },
+          { name: "partnerAndFee", type: "uint256" },
+          { name: "permit", type: "bytes" },
+          { name: "data", type: "bytes" },
+        ],
         fields: [
           // The data.[:1] slice and the beneficiaryAndApproveFlag.[-20:]
           // slice name no whole input, so both inputs are appended below.
@@ -166,8 +182,9 @@ describe("builder — Paraswap AugustusSwapper v6.2", () => {
             label: "beneficiaryAndApproveFlag",
             path: "balancerData.beneficiaryAndApproveFlag",
             type: "uint256",
+            appended: true,
           },
-          { label: "data", path: "data", type: "bytes" },
+          { label: "data", path: "data", type: "bytes", appended: true },
         ],
       });
 
@@ -241,6 +258,44 @@ describe("builder — Paraswap AugustusSwapper v6.2", () => {
         selector: "0xda35bb0d",
         metadata: METADATA,
         intent: "Swap",
+        inputs: [
+          {
+            name: "data",
+            type: "tuple",
+            components: [
+              { name: "fromAmount", type: "uint256" },
+              { name: "toAmount", type: "uint256" },
+              { name: "wrapApproveDirection", type: "uint8" },
+              { name: "metadata", type: "bytes32" },
+              { name: "beneficiary", type: "address" },
+            ],
+          },
+          {
+            name: "orders",
+            type: "tuple[]",
+            components: [
+              {
+                name: "order",
+                type: "tuple",
+                components: [
+                  { name: "nonceAndMeta", type: "uint256" },
+                  { name: "expiry", type: "uint128" },
+                  { name: "makerAsset", type: "address" },
+                  { name: "takerAsset", type: "address" },
+                  { name: "maker", type: "address" },
+                  { name: "taker", type: "address" },
+                  { name: "makerAmount", type: "uint256" },
+                  { name: "takerAmount", type: "uint256" },
+                ],
+              },
+              { name: "signature", type: "bytes" },
+              { name: "takerTokenFillAmount", type: "uint256" },
+              { name: "permitTakerAsset", type: "bytes" },
+              { name: "permitMakerAsset", type: "bytes" },
+            ],
+          },
+          { name: "permit", type: "bytes" },
+        ],
         fields: [
           {
             label: "Amount to Send",
@@ -311,33 +366,49 @@ describe("builder — Paraswap AugustusSwapper v6.2", () => {
             label: "wrapApproveDirection",
             path: "data.wrapApproveDirection",
             type: "uint8",
+            appended: true,
           },
-          { label: "metadata", path: "data.metadata", type: "bytes32" },
+          {
+            label: "metadata",
+            path: "data.metadata",
+            type: "bytes32",
+            appended: true,
+          },
           {
             label: "nonceAndMeta",
             path: "orders.[].order.nonceAndMeta",
             type: "uint256",
+            appended: true,
           },
           {
             label: "makerAsset",
             path: "orders.[].order.makerAsset",
             type: "address",
+            appended: true,
           },
           {
             label: "takerAsset",
             path: "orders.[].order.takerAsset",
             type: "address",
+            appended: true,
           },
-          { label: "signature", path: "orders.[].signature", type: "bytes" },
+          {
+            label: "signature",
+            path: "orders.[].signature",
+            type: "bytes",
+            appended: true,
+          },
           {
             label: "permitTakerAsset",
             path: "orders.[].permitTakerAsset",
             type: "bytes",
+            appended: true,
           },
           {
             label: "permitMakerAsset",
             path: "orders.[].permitMakerAsset",
             type: "bytes",
+            appended: true,
           },
         ],
       });
@@ -420,6 +491,25 @@ describe("builder — Paraswap AugustusSwapper v6.2", () => {
         selector: "0x1a01c532",
         metadata: METADATA,
         intent: "Swap",
+        inputs: [
+          {
+            name: "curveV1Data",
+            type: "tuple",
+            components: [
+              { name: "curveData", type: "uint256" },
+              { name: "curveAssets", type: "uint256" },
+              { name: "srcToken", type: "address" },
+              { name: "destToken", type: "address" },
+              { name: "fromAmount", type: "uint256" },
+              { name: "toAmount", type: "uint256" },
+              { name: "quotedAmount", type: "uint256" },
+              { name: "metadata", type: "bytes32" },
+              { name: "beneficiary", type: "address" },
+            ],
+          },
+          { name: "partnerAndFee", type: "uint256" },
+          { name: "permit", type: "bytes" },
+        ],
         fields: [
           {
             path: "curveV1Data",
@@ -484,11 +574,17 @@ describe("builder — Paraswap AugustusSwapper v6.2", () => {
             type: "uint256",
             hidden: true,
           },
-          { label: "srcToken", path: "curveV1Data.srcToken", type: "address" },
+          {
+            label: "srcToken",
+            path: "curveV1Data.srcToken",
+            type: "address",
+            appended: true,
+          },
           {
             label: "destToken",
             path: "curveV1Data.destToken",
             type: "address",
+            appended: true,
           },
         ],
       });

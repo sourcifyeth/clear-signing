@@ -8,6 +8,7 @@ import {
   buildCalldata,
   buildInputFields,
   getCalldataInputModels,
+  resolveInputPath,
 } from "../src/builder.js";
 import { parseFunctionSignatureKey } from "../src/calldata.js";
 import type { FunctionInput } from "../src/calldata.js";
@@ -71,10 +72,11 @@ function memoryOpts(
 }
 
 function calldataModel(signature: string): InputModel {
-  const selector = parseFunctionSignatureKey(signature)?.selector;
+  const parsed = parseFunctionSignatureKey(signature);
   return {
     signature,
-    selector: selector ? bytesToHex(selector) : "",
+    selector: parsed ? bytesToHex(parsed.selector) : "",
+    inputs: parsed?.inputs ?? [],
     fields: [],
   };
 }
@@ -126,7 +128,7 @@ describe("buildInputFields", () => {
           format: "addressName",
           hidden: true,
         },
-        { label: "token", path: "token", type: "address" },
+        { label: "token", path: "token", type: "address", appended: true },
       ],
     });
   });
@@ -157,6 +159,41 @@ describe("buildInputFields", () => {
         { label: "Router", constant: ALICE, format: "addressName" },
         { label: "Pool", constant: "WETH/USDC" },
         { label: "", constant: true },
+      ],
+    });
+  });
+
+  it("gives the canonical type to the aliases uint and int", () => {
+    const result = fieldsOf(
+      { fields: [{ path: "amount", label: "Amount", format: "raw" }] },
+      "f(uint amount,int[2] deltas)",
+    );
+
+    expect(result).toEqual({
+      fields: [
+        { label: "Amount", path: "amount", type: "uint256", format: "raw" },
+        {
+          label: "deltas",
+          path: "deltas",
+          type: "int256[2]",
+          appended: true,
+        },
+      ],
+    });
+  });
+
+  it("does not mark a descriptor field without label and format as appended", () => {
+    const result = fieldsOf(
+      { fields: [{ path: "amount" }] },
+      "f(uint256 amount,address to)",
+    );
+
+    expect(result).toEqual({
+      fields: [
+        // From the descriptor: the label is the parameter name, as for an
+        // appended input, but the field is not appended.
+        { label: "amount", path: "amount", type: "uint256" },
+        { label: "to", path: "to", type: "address", appended: true },
       ],
     });
   });
@@ -195,13 +232,14 @@ describe("buildInputFields", () => {
 
     expect(result).toEqual({
       fields: [
-        { label: "data", path: "data", type: "bytes" },
+        { label: "data", path: "data", type: "bytes", appended: true },
         {
           label: "legs",
           path: "legs",
           type: "(address token,uint256 amount)[]",
+          appended: true,
         },
-        { label: "flags", path: "flags", type: "uint256" },
+        { label: "flags", path: "flags", type: "uint256", appended: true },
       ],
     });
   });
@@ -284,9 +322,19 @@ describe("buildInputFields", () => {
             },
           ],
         },
-        { label: "maker", path: "order.maker", type: "address" },
-        { label: "token", path: "items.[].token", type: "address" },
-        { label: "data", path: "hops.[].data", type: "bytes" },
+        {
+          label: "maker",
+          path: "order.maker",
+          type: "address",
+          appended: true,
+        },
+        {
+          label: "token",
+          path: "items.[].token",
+          type: "address",
+          appended: true,
+        },
+        { label: "data", path: "hops.[].data", type: "bytes", appended: true },
       ],
     });
   });
@@ -323,8 +371,18 @@ describe("buildInputFields", () => {
           type: "address",
           format: "raw",
         },
-        { label: "min", path: "settings.limits.min", type: "uint256" },
-        { label: "paused", path: "settings.paused", type: "bool" },
+        {
+          label: "min",
+          path: "settings.limits.min",
+          type: "uint256",
+          appended: true,
+        },
+        {
+          label: "paused",
+          path: "settings.paused",
+          type: "bool",
+          appended: true,
+        },
       ],
     });
   });
@@ -360,8 +418,8 @@ describe("buildInputFields", () => {
 
     expect(result).toEqual({
       fields: [
-        { label: "amount", path: "amount", type: "uint256" },
-        { label: "b", path: "b", type: "bytes" },
+        { label: "amount", path: "amount", type: "uint256", appended: true },
+        { label: "b", path: "b", type: "bytes", appended: true },
       ],
     });
   });
@@ -449,8 +507,18 @@ describe("buildInputFields", () => {
           format: "tokenAmount",
           params: { tokenPath: "feeToken" },
         },
-        { label: "token", path: "orders.[].token", type: "address" },
-        { label: "feeToken", path: "feeToken", type: "address" },
+        {
+          label: "token",
+          path: "orders.[].token",
+          type: "address",
+          appended: true,
+        },
+        {
+          label: "feeToken",
+          path: "feeToken",
+          type: "address",
+          appended: true,
+        },
       ],
     });
     // The descriptor is not changed.
@@ -659,9 +727,19 @@ describe("buildInputFields", () => {
         { label: "A", path: "a", type: "uint256", format: "raw" },
         { label: "AB", path: "ab", type: "uint256", format: "raw" },
         // The parts of the dropped fields that no field covers.
-        { label: "token1", path: "route.[].key.token1", type: "address" },
-        { label: "limit", path: "route.[].limit", type: "uint96" },
-        { label: "to", path: "order.to", type: "address" },
+        {
+          label: "token1",
+          path: "route.[].key.token1",
+          type: "address",
+          appended: true,
+        },
+        {
+          label: "limit",
+          path: "route.[].limit",
+          type: "uint96",
+          appended: true,
+        },
+        { label: "to", path: "order.to", type: "address", appended: true },
       ],
     });
   });
@@ -684,7 +762,7 @@ describe("buildInputFields", () => {
       fields: [
         { label: "Fee", path: "s.order.fee", type: "uint256" },
         { label: "Order", path: "s.orders.[]", type: "uint256" },
-        { label: "to", path: "s.order.to", type: "address" },
+        { label: "to", path: "s.order.to", type: "address", appended: true },
       ],
     });
   });
@@ -822,9 +900,18 @@ describe("getCalldataInputModels", () => {
             info: undefined,
           },
           intent: "Deposit",
+          inputs: [
+            { name: "receiver", type: "address" },
+            { name: "assets", type: "uint256" },
+          ],
           fields: [
             { label: "Assets", path: "assets", type: "uint256", format: "raw" },
-            { label: "receiver", path: "receiver", type: "address" },
+            {
+              label: "receiver",
+              path: "receiver",
+              type: "address",
+              appended: true,
+            },
           ],
         },
         {
@@ -835,12 +922,29 @@ describe("getCalldataInputModels", () => {
             contractName: "Vault",
             info: undefined,
           },
+          inputs: [
+            { name: "param0", type: "uint256" },
+            {
+              name: "param1",
+              type: "tuple",
+              components: [
+                { name: "param0", type: "address" },
+                { name: "param1", type: "bool" },
+              ],
+            },
+          ],
           fields: [
-            { label: "param0", path: "param0", type: "uint256" },
+            {
+              label: "param0",
+              path: "param0",
+              type: "uint256",
+              appended: true,
+            },
             {
               label: "param1",
               path: "param1",
               type: "(address param0,bool param1)",
+              appended: true,
             },
           ],
         },
@@ -941,6 +1045,139 @@ describe("getCalldataInputModels", () => {
 // ---------------------------------------------------------------------------
 // buildCalldata
 // ---------------------------------------------------------------------------
+
+describe("resolveInputPath", () => {
+  const inputs = inputsOf(
+    "fill(address maker,(address token,uint256 amount)[] orders,((uint256 fee,bytes32 salt) terms,address[] path) route)",
+  );
+
+  it("resolves parameters and tuple members to their positions", () => {
+    expect(resolveInputPath(inputs, "maker")).toEqual([
+      { kind: "parameter", position: 0 },
+    ]);
+    expect(resolveInputPath(inputs, "route.terms.salt")).toEqual([
+      { kind: "parameter", position: 2 },
+      { kind: "parameter", position: 0 },
+      { kind: "parameter", position: 1 },
+    ]);
+    expect(resolveInputPath(inputs, "#.route.terms")).toEqual([
+      { kind: "parameter", position: 2 },
+      { kind: "parameter", position: 0 },
+    ]);
+  });
+
+  it("resolves each element and fixed indices of arrays", () => {
+    expect(resolveInputPath(inputs, "orders.[].amount")).toEqual([
+      { kind: "parameter", position: 1 },
+      { kind: "element" },
+      { kind: "parameter", position: 1 },
+    ]);
+    expect(resolveInputPath(inputs, "orders.[0]")).toEqual([
+      { kind: "parameter", position: 1 },
+      { kind: "element", index: 0 },
+    ]);
+    expect(resolveInputPath(inputs, "route.path.[-1]")).toEqual([
+      { kind: "parameter", position: 2 },
+      { kind: "parameter", position: 1 },
+      { kind: "element", index: -1 },
+    ]);
+  });
+
+  it("adds a byte slice as the last step", () => {
+    expect(resolveInputPath(inputs, "route.terms.salt.[-20:]")).toEqual([
+      { kind: "parameter", position: 2 },
+      { kind: "parameter", position: 0 },
+      { kind: "parameter", position: 1 },
+      { kind: "slice", start: -20 },
+    ]);
+    expect(resolveInputPath(inputs, "orders.[].token.[:4]")).toEqual([
+      { kind: "parameter", position: 1 },
+      { kind: "element" },
+      { kind: "parameter", position: 0 },
+      { kind: "slice", end: 4 },
+    ]);
+  });
+
+  it("resolves the param<i> names of unnamed parameters", async () => {
+    const CAIP = `eip155:${CHAIN_ID}:${CONTRACT}`;
+    const { models } = await getCalldataInputModels(
+      CHAIN_ID,
+      CONTRACT,
+      memoryOpts(
+        { calldataIndex: { [CAIP]: "unnamed.json" } },
+        {
+          "unnamed.json": {
+            context: {
+              contract: {
+                deployments: [{ chainId: CHAIN_ID, address: CONTRACT }],
+              },
+            },
+            display: { formats: { "f(uint256,(address,bool)[])": {} } },
+          },
+        },
+      ),
+    );
+    assert(models);
+    const unnamed = models[0].inputs;
+
+    expect(resolveInputPath(unnamed, "param0")).toEqual([
+      { kind: "parameter", position: 0 },
+    ]);
+    expect(resolveInputPath(unnamed, "param1.[].param1")).toEqual([
+      { kind: "parameter", position: 1 },
+      { kind: "element" },
+      { kind: "parameter", position: 1 },
+    ]);
+    expect(resolveInputPath(unnamed, "param2")).toBeUndefined();
+  });
+
+  it("resolves nested arrays and a byte slice with both ends", () => {
+    const nestedInputs = inputsOf(
+      "g(uint256[][] grid,(uint256 a,bytes b)[][] nested,bytes data)",
+    );
+
+    expect(resolveInputPath(nestedInputs, "grid.[].[0]")).toEqual([
+      { kind: "parameter", position: 0 },
+      { kind: "element" },
+      { kind: "element", index: 0 },
+    ]);
+    expect(resolveInputPath(nestedInputs, "nested.[].[].a")).toEqual([
+      { kind: "parameter", position: 1 },
+      { kind: "element" },
+      { kind: "element" },
+      { kind: "parameter", position: 0 },
+    ]);
+    expect(resolveInputPath(nestedInputs, "data.[4:36]")).toEqual([
+      { kind: "parameter", position: 2 },
+      { kind: "slice", start: 4, end: 36 },
+    ]);
+    // A member needs each array level before it.
+    expect(resolveInputPath(nestedInputs, "nested.[].a")).toBeUndefined();
+  });
+
+  it("resolves a repeated name to the first parameter with that name", () => {
+    expect(resolveInputPath(inputsOf("f(uint256 a,address a)"), "a")).toEqual([
+      { kind: "parameter", position: 0 },
+    ]);
+  });
+
+  it("returns undefined for a path that names no input", () => {
+    expect(resolveInputPath(inputs, "taker")).toBeUndefined();
+    expect(resolveInputPath(inputs, "orders.amount")).toBeUndefined();
+    expect(resolveInputPath(inputs, "maker.[]")).toBeUndefined();
+    expect(resolveInputPath(inputs, "maker.token")).toBeUndefined();
+    expect(resolveInputPath(inputs, "orders.[:4]")).toBeUndefined();
+    expect(resolveInputPath(inputs, "route.[0:4]")).toBeUndefined();
+    expect(resolveInputPath(inputs, "")).toBeUndefined();
+  });
+
+  it("returns undefined for container and metadata paths", () => {
+    expect(resolveInputPath(inputs, "@.value")).toBeUndefined();
+    expect(
+      resolveInputPath(inputs, "$.metadata.constants.fee"),
+    ).toBeUndefined();
+  });
+});
 
 describe("buildCalldata", () => {
   it("encodes static arguments", () => {
@@ -1146,6 +1383,39 @@ describe("buildCalldata", () => {
         padInt(-(1n << 255n)) +
         "f".repeat(64),
     });
+  });
+
+  it("uses the selector of uint256 and int256 for the aliases uint and int", () => {
+    const result = buildCalldata(calldataModel("f(uint amount,int[] deltas)"), {
+      amount: 1n,
+      deltas: [-1n],
+    });
+    expect(result).toEqual({
+      data:
+        selectorHex("f(uint256,int256[])") +
+        padInt(1n) +
+        padInt(64n) +
+        padInt(1n) +
+        padInt(-1n),
+    });
+  });
+
+  it("builds from a model that is written by hand, without inputs", () => {
+    // buildCalldata reads `signature` and `fields` only. These calls must
+    // compile (npm run check:types): `inputs` is not required here, so a
+    // 0.4.x call with `{ signature, selector, fields }` still works.
+    const withSelector = buildCalldata(
+      { signature: "f(uint amount)", selector: "0x00000000", fields: [] },
+      { amount: "1" },
+    );
+    const minimal = buildCalldata(
+      { signature: "f(uint256 amount)", fields: [] },
+      { amount: "1" },
+    );
+
+    // The selector comes from the signature, not from `selector`.
+    expect(withSelector).toEqual({ data: "0xb3de648b" + padInt(1n) });
+    expect(minimal).toEqual(withSelector);
   });
 
   it("uses param<i> keys for unnamed arguments", () => {

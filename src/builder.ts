@@ -58,6 +58,8 @@ import type {
   InputFieldParams,
   InputModel,
   InputModels,
+  InputParameter,
+  InputPathStep,
 } from "./builder.types.js";
 import type {
   Descriptor,
@@ -129,11 +131,12 @@ export async function getCalldataInputModels(
     const models: InputModel[] = [];
     const warnings: Warning[] = [];
     for (const fn of functionFormats(descriptor)) {
+      const inputs = nameInputs(fn.inputs);
       const result = buildInputFields(
         fn.spec,
         descriptor.display?.definitions ?? {},
         descriptor.metadata,
-        nameInputs(fn.inputs),
+        inputs,
         { chainId, to },
       );
       if ("warnings" in result) {
@@ -144,6 +147,7 @@ export async function getCalldataInputModels(
         signature: fn.key,
         selector: bytesToHex(fn.selector),
         ...modelInfo(descriptor, fn.spec),
+        inputs,
         fields: result.fields,
       });
     }
@@ -550,19 +554,92 @@ function findInput(
   inputs: FunctionInput[],
   path: string,
 ): FunctionInput | undefined {
+  return walkInputPath(inputs, path)?.node;
+}
+
+/**
+ * Resolves a path of an {@link InputModel} to positions in
+ * {@link InputModel.inputs}, e.g. `orders.[].amount` to the parameter
+ * `orders`, each element, and the member `amount` of the element tuple.
+ *
+ * Use it to link a field or a path param to the inputs of another ABI of the
+ * same function, whose parameter names can differ. It takes the paths of
+ * {@link InputField.path} and of path params: `.[]`, fixed indices
+ * (`.[-1]`), byte slices (`.[-20:]`) and the `#.` prefix. Returns undefined
+ * for a path that names no input, and for `@.` and `$.` paths. A byte slice
+ * applies to a single value: a slice on an array or on a tuple
+ * (`orders.[1:3]`) also gives undefined.
+ *
+ * A name resolves to the first parameter with that name at its level. If a
+ * signature repeats a name (`f(uint256 a,uint256 a)`), no path reaches the
+ * later parameter.
+ *
+ * @example
+ * ```typescript
+ * resolveInputPath(model.inputs, "orders.[].amount");
+ * // [
+ * //   { kind: "parameter", position: 1 },
+ * //   { kind: "element" },
+ * //   { kind: "parameter", position: 0 },
+ * // ]
+ * ```
+ */
+export function resolveInputPath(
+  inputs: InputParameter[],
+  path: string,
+): InputPathStep[] | undefined {
+  if (path.startsWith("@.") || path.startsWith("$.")) return undefined;
+  const sliced = parseByteSlice(path);
+  const walked = walkInputPath(
+    inputs,
+    stripStructuredRootPrefix(sliced?.basePath ?? path),
+  );
+  if (!walked) return undefined;
+  if (!sliced) return walked.steps;
+  // A byte slice applies to a value, not to a tuple or an array.
+  const { node } = walked;
+  if (node.type.startsWith("tuple") || parseArrayType(node.type)) {
+    return undefined;
+  }
+  const { start, end } = sliced.slice;
+  return [
+    ...walked.steps,
+    {
+      kind: "slice",
+      ...(start !== undefined && { start }),
+      ...(end !== undefined && { end }),
+    },
+  ];
+}
+
+/** Walk an absolute path without a byte slice through the input tree. */
+function walkInputPath(
+  inputs: FunctionInput[],
+  path: string,
+): { node: FunctionInput; steps: InputPathStep[] } | undefined {
+  const steps: InputPathStep[] = [];
   let node: FunctionInput | undefined;
   let members: FunctionInput[] | undefined = inputs;
   for (const segment of path.split(".")) {
-    if (segment === "[]") {
+    const element = /^\[(-?\d+)?\]$/.exec(segment);
+    if (element) {
       node = node && elementInput(node);
       if (!node) return undefined;
+      steps.push(
+        element[1] === undefined
+          ? { kind: "element" }
+          : { kind: "element", index: Number(element[1]) },
+      );
     } else {
-      node = members?.find((m) => m.name === segment);
-      if (!node) return undefined;
+      const position: number =
+        members?.findIndex((m) => m.name === segment) ?? -1;
+      if (!members || position === -1) return undefined;
+      node = members[position];
+      steps.push({ kind: "parameter", position });
     }
     members = parseArrayType(node.type) ? undefined : node.components;
   }
-  return node;
+  return node && { node, steps };
 }
 
 /**
@@ -608,7 +685,12 @@ function appendUncoveredInput(
     if (c.startsWith(`${path}.`)) partly = true;
   }
   if (!partly) {
-    out.push({ label: input.name, path, type: inputType(input) });
+    out.push({
+      label: input.name,
+      path,
+      type: inputType(input),
+      appended: true,
+    });
     return;
   }
   const element = elementInput(input);
@@ -689,9 +771,13 @@ function unexpectedErrorWarning(error: unknown): Warning {
  *
  * Validates all values and returns every error, or the 0x-hex calldata
  * (selector and ABI-encoded arguments). Never throws.
+ *
+ * It reads only `signature` and `fields` of the model: it parses `signature`
+ * again and does not read `inputs` or `selector`. So a model that is written
+ * by hand needs only these two properties.
  */
 export function buildCalldata(
-  model: InputModel,
+  model: Pick<InputModel, "signature" | "fields"> & Partial<InputModel>,
   values: Record<string, unknown>,
 ): { data: string } | { errors: BuildInputError[] } {
   try {
@@ -728,7 +814,7 @@ export function buildCalldata(
 /** Add to each error the path of the model field that takes the bad value. */
 function withFieldPaths(
   errors: BuildInputError[],
-  model: InputModel,
+  model: Pick<InputModel, "fields">,
 ): BuildInputError[] {
   const fieldPaths = model.fields
     .flatMap((item) => ("fields" in item ? item.fields : [item]))
