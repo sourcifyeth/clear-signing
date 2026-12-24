@@ -409,6 +409,151 @@ describe("applyFieldFormats", () => {
       expect(result.warnings[0].code).toBe("BUNDLED_ARRAY_SIZE_MISMATCH");
     });
 
+    it("bundled mode: returns warning for a field that is not an array", async () => {
+      const format: DescriptorFormatSpec = {
+        fields: [
+          {
+            label: "Group",
+            iteration: "bundled",
+            fields: [
+              { path: "token", label: "Token", format: "raw" },
+              { path: "addrs.[]", label: "Address", format: "raw" },
+              { path: "vals.[]", label: "Value", format: "raw" },
+            ],
+          } as DescriptorFieldGroup,
+        ],
+      };
+      const resolvePath = mapResolvePath({
+        token: ADDR("0xcccccccccccccccccccccccccccccccccccccccc"),
+        "addrs.[0]": ADDR("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+        "addrs.[1]": ADDR("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+        "vals.[0]": UINT(10n),
+        "vals.[1]": UINT(20n),
+      });
+      const getArrayLength = mapArrayLength({ addrs: 2, vals: 2 });
+
+      const result = await applyFieldFormats(
+        format,
+        {},
+        resolvePath,
+        getArrayLength,
+        1,
+        undefined,
+      );
+
+      assert("warnings" in result);
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0].code).toBe("BUNDLED_GROUP_NON_ARRAY_FIELD");
+      expect(result.warnings[0].message).toBe(
+        "Field 'token' of a bundled group is not an array: every field of a bundled group must have a path with .[]",
+      );
+    });
+
+    it("bundled mode: returns warning for a group with no array field", async () => {
+      const format: DescriptorFormatSpec = {
+        fields: [
+          {
+            label: "Group",
+            iteration: "bundled",
+            fields: [{ path: "token", label: "Token", format: "raw" }],
+          } as DescriptorFieldGroup,
+        ],
+      };
+      const resolvePath = mapResolvePath({
+        token: ADDR("0xcccccccccccccccccccccccccccccccccccccccc"),
+      });
+      const getArrayLength = mapArrayLength({});
+
+      const result = await applyFieldFormats(
+        format,
+        {},
+        resolvePath,
+        getArrayLength,
+        1,
+        undefined,
+      );
+
+      assert("warnings" in result);
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0].code).toBe("BUNDLED_GROUP_NON_ARRAY_FIELD");
+    });
+
+    it("bundled mode: accepts the full paths of the members of one struct array", async () => {
+      const format: DescriptorFormatSpec = {
+        fields: [
+          {
+            label: "Payments",
+            iteration: "bundled",
+            fields: [
+              { path: "payments.[].to", label: "To", format: "raw" },
+              { path: "payments.[].amount", label: "Amount", format: "raw" },
+            ],
+          } as DescriptorFieldGroup,
+        ],
+      };
+      const resolvePath = mapResolvePath({
+        "payments.[0].to": ADDR("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+        "payments.[0].amount": UINT(100n),
+        "payments.[1].to": ADDR("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+        "payments.[1].amount": UINT(50n),
+      });
+      const getArrayLength = mapArrayLength({ payments: 2 });
+
+      const result = await applyFieldFormats(
+        format,
+        {},
+        resolvePath,
+        getArrayLength,
+        1,
+        undefined,
+      );
+
+      assert(!("warnings" in result));
+      const group = result.fields[0];
+      assert(isFieldGroup(group));
+      expect(group.label).toBe("Payments");
+      expect(group.fields.map((f) => [f.label, f.value])).toEqual([
+        ["To", "0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa"],
+        ["Amount", "100"],
+        ["To", "0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB"],
+        ["Amount", "50"],
+      ]);
+    });
+
+    it("sequential mode: accepts a field that is not an array", async () => {
+      const format: DescriptorFormatSpec = {
+        fields: [
+          {
+            label: "Group",
+            iteration: "sequential",
+            fields: [
+              { path: "token", label: "Token", format: "raw" },
+              { path: "addrs.[]", label: "Address", format: "raw" },
+            ],
+          } as DescriptorFieldGroup,
+        ],
+      };
+      const resolvePath = mapResolvePath({
+        token: ADDR("0xcccccccccccccccccccccccccccccccccccccccc"),
+        "addrs.[0]": ADDR("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+      });
+      const getArrayLength = mapArrayLength({ addrs: 1 });
+
+      const result = await applyFieldFormats(
+        format,
+        {},
+        resolvePath,
+        getArrayLength,
+        1,
+        undefined,
+      );
+
+      assert(!("warnings" in result));
+      const group = result.fields[0];
+      assert(isFieldGroup(group));
+      expect(group.fields.map((f) => f.label)).toEqual(["Token", "Address"]);
+    });
+
     it("returns warning when a parameter array has different length than the field array", async () => {
       const format: DescriptorFormatSpec = {
         fields: [

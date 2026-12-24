@@ -111,6 +111,8 @@ export async function applyFieldFormats(
 
   for (const fieldSpec of format.fields ?? []) {
     if (isFieldGroup(fieldSpec)) {
+      const bundledWarning = checkBundledGroupFields(fieldSpec);
+      if (bundledWarning) return { warnings: [bundledWarning] };
       const groupResult = fieldSpec.path?.endsWith(".[]")
         ? await processGroupArrayPath(fieldSpec, ctx)
         : groupHasArrayChildren(fieldSpec)
@@ -496,6 +498,30 @@ async function processStructGroup(
   if ("warnings" in result) return result;
 
   return { group: { label: group.label, fields: result.fields } };
+}
+
+/**
+ * Per ERC-7730: in bundled mode, each field of the group MUST have a path that
+ * contains `.[]`. A field that is not an array goes before or after the group.
+ * A group whose own path ends with `.[]` is exempt: its fields are members of
+ * one element. The descriptor is invalid whatever the data is, so this runs
+ * before any value is resolved.
+ */
+function checkBundledGroupFields(
+  group: DescriptorFieldGroup,
+): Warning | undefined {
+  if (group.iteration !== "bundled" || group.path?.endsWith(".[]")) {
+    return undefined;
+  }
+  for (const child of group.fields ?? []) {
+    if (isFieldGroup(child) || child.path?.includes(".[]")) continue;
+    const name = child.path ?? child.label ?? "";
+    return warn(
+      "BUNDLED_GROUP_NON_ARRAY_FIELD",
+      `Field '${name}' of a bundled group is not an array: every field of a bundled group must have a path with .[]`,
+    );
+  }
+  return undefined;
 }
 
 /** True iff any direct child of the group has an `.[]` array iterator in its path. */

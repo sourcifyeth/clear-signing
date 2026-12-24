@@ -51,7 +51,9 @@ docs/
 - **`fields.ts`** — The field processing pipeline. Primary entry point is `applyFieldFormats()`,
   which iterates format fields, merges definitions, resolves values, and renders each field.
   Handles field groups with array iteration (group-level and child-level patterns, sequential
-  and bundled modes) as well as struct groups (group path points to a static tuple, children
+  and bundled modes; a bundled group with a field that is not an array returns
+  `BUNDLED_GROUP_NON_ARRAY_FIELD` before any value is resolved) as well as struct
+  groups (group path points to a static tuple, children
   resolved relative to it; always emitted as a DisplayFieldGroup, with the group's `label`
   passed through as-is — may be undefined).
   Delegates individual field rendering to `formatters.ts`.
