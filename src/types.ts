@@ -77,6 +77,9 @@ export type WarningCode =
   | "MUSTMATCH_VIOLATION"
   | "INVALID_FOR_INPUT" // the descriptor cannot decode this input
   | "REJECTED_BY_DESCRIPTOR" // a `switch` refuses to display the value
+  | "CALL_TYPE_MISMATCH" // the entry does not describe this EVM operation
+  | "UNDESCRIBED_DELEGATECALL" // no descriptor allows it: reject signing
+  | "HIDDEN_DELEGATECALL" // the descriptor hides a delegatecall
   | "UNSUPPORTED_NESTED_FIELD_GROUP"
   | "DEFINITIONS_RESOLUTION_ERROR"
   | "INVALID_DESCRIPTOR"
@@ -315,7 +318,10 @@ export type BatchDisplayModel = Pick<
 };
 
 /** Closure for formatting embedded calldata (nested function calls). */
-export type FormatCalldata = (tx: Transaction) => Promise<DisplayModel>;
+export type FormatCalldata = (
+  tx: Transaction,
+  codeAddress?: string,
+) => Promise<DisplayModel>;
 
 /** Result of resolving an address name (ENS or local). */
 export interface AddressNameResult {
@@ -756,19 +762,22 @@ export interface DescriptorSwitch {
 export type DescriptorSwitchCase = "reject" | Record<string, unknown>;
 
 export interface DescriptorInteraction {
-  callee?: string;
+  callee?: string | DescriptorMapReference;
   calleePath?: string;
   signature?: string;
   args?: { path?: string; value?: unknown }[];
   operation?: DescriptorOperation;
-  amount?: string;
+  amount?: string | DescriptorMapReference;
   amountPath?: string;
-  spender?: string;
+  spender?: string | DescriptorMapReference;
   spenderPath?: string;
 }
 
 export type DescriptorOperation =
   string | { expression: string; cases: Record<string, string> };
+
+/** An EVM operation that a format entry can describe. */
+export type DescriptorCallType = "CALL" | "DELEGATECALL";
 
 export type DescriptorAddressType =
   "wallet" | "eoa" | "contract" | "token" | "collection";
@@ -793,6 +802,8 @@ export interface DescriptorFieldEncryption {
 export interface DescriptorMapReference {
   map: string;
   keyPath: string;
+  /** Applied to an unsigned integer before the lookup. */
+  mask?: string;
 }
 
 export interface DescriptorFieldFormatParams {
@@ -843,7 +854,6 @@ export interface DescriptorFieldFormat {
   separator?: string;
   encryption?: DescriptorFieldEncryption;
   $ref?: string;
-  name?: string;
   switch?: DescriptorSwitch;
   interaction?: DescriptorInteraction;
 }
@@ -857,6 +867,8 @@ export interface DescriptorFieldGroup {
 
 export interface DescriptorFormatSpec {
   $id?: string;
+  /** Defaults to `["CALL"]`. */
+  callTypes?: DescriptorCallType[];
   switch?: DescriptorSwitch;
   intent?: string | Record<string, string>;
   interpolatedIntent?: string;

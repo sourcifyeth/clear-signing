@@ -99,18 +99,14 @@ export function isEip712DescriptorBoundTo(
 }
 
 /** Argument value union type. */
-export type ArgumentValue = (
+export type ArgumentValue =
   | { type: "address"; bytes: Uint8Array }
   | { type: "uint"; value: bigint }
   | { type: "int"; value: bigint }
   | { type: "bool"; value: boolean }
   | { type: "string"; value: string }
   // `fixed` marks a `bytesN` word, which cannot be indexed like `bytes`.
-  | { type: "bytes"; bytes: Uint8Array; fixed?: boolean }
-) & {
-  /** The output of an `enum`, which a `switch` must not read. */
-  enumLabel?: boolean;
-};
+  | { type: "bytes"; bytes: Uint8Array; fixed?: boolean };
 
 export type BytesSliceValue = { type: "bytes-slice"; bytes: Uint8Array };
 
@@ -345,7 +341,6 @@ export function mergeDefinitions(
       visible: field.visible ?? def.visible,
       separator: field.separator ?? def.separator,
       encryption: field.encryption ?? def.encryption,
-      name: field.name ?? def.name,
       switch: field.switch ?? def.switch,
       interaction: field.interaction ?? def.interaction,
     },

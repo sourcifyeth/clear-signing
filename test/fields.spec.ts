@@ -1519,7 +1519,7 @@ describe("applyFieldFormats", () => {
           "tokens.[0]": ADDR(TOKEN_A),
           "tokens.[1]": ADDR(TOKEN_B),
         }),
-        mapArrayLength({ amounts: 2 }),
+        mapArrayLength({ amounts: 2, tokens: 2 }),
         1,
         {
           maps: {

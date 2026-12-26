@@ -34,7 +34,7 @@
                         "path": "~.params.[]",
                         "label": "Action",
                         "switch": {
-                          "expression": "~.actions.[$index]",
+                          "expression": "~.actions.[]",
                           "cases": {
                             "0x00": {
                               "(uint256 tokenId,uint256 liquidity,uint128 amount0Max,uint128 amount1Max,bytes hookData)": {
@@ -559,7 +559,8 @@
             "label": "Call",
             "format": "calldata",
             "params": {
-              "calleePath": "@.to"
+              "calleePath": "@.to",
+              "operation": "DELEGATECALL"
             }
           }
         ]

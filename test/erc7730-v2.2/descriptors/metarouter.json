@@ -43,7 +43,7 @@
                 "label": "Command",
                 "switch": {
                   "expression": {
-                    "path": "commands.[$index]",
+                    "path": "commands.[]",
                     "mask": "0x7f"
                   },
                   "cases": {
@@ -1157,7 +1157,7 @@
                 "label": "Command",
                 "switch": {
                   "expression": {
-                    "path": "commands.[$index]",
+                    "path": "commands.[]",
                     "mask": "0x7f"
                   },
                   "cases": {

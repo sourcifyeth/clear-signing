@@ -32,19 +32,11 @@ export type LayoutTree =
       entries: { entry: DescriptorLayoutEntry; tree: LayoutTree }[];
     };
 
-export interface LayoutHooks {
-  /** Resolve a `lengthPath` written in the object at `objectKey`. */
-  length: (
-    path: string,
-    objectKey: string | undefined,
-  ) => ArgumentValue | undefined;
-  /** The output value of an entry, which is what other paths read. */
-  output: (
-    entry: DescriptorLayoutEntry,
-    value: ArgumentValue,
-    objectKey: string,
-  ) => ArgumentValue;
-}
+/** Resolve a `lengthPath` written in the object at `objectKey`. */
+export type ResolveLength = (
+  path: string,
+  objectKey: string | undefined,
+) => ArgumentValue | undefined;
 
 /** The layout of an entry: its `schema`, or the one implied by `format`. */
 export function entrySchema(
@@ -208,7 +200,7 @@ export function decodeLayout(
   buffer: Uint8Array,
   key: string,
   store: DecodedStore,
-  hooks: LayoutHooks,
+  resolveLength: ResolveLength,
 ): LayoutTree {
   validateLayout(node);
 
@@ -226,10 +218,6 @@ export function decodeLayout(
         const entryKey = joinKey(key, entry.name);
         const result = decode(entrySchema(entry), position, entryKey, key);
         position = result.end;
-        const value = store.values.get(entryKey);
-        if (result.tree.kind === "value" && value) {
-          store.values.set(entryKey, hooks.output(entry, value, key));
-        }
         return { entry, tree: result.tree };
       });
       return { tree: { kind: "object", key, entries }, end: position };
@@ -258,7 +246,7 @@ export function decodeLayout(
       if (node.lengthPath === undefined) {
         invalidDescriptor("packed_bytes needs length, lengthPath or toEnd");
       }
-      const length = hooks.length(node.lengthPath, objectKey);
+      const length = resolveLength(node.lengthPath, objectKey);
       if (length?.type !== "uint") {
         invalidDescriptor(
           `lengthPath '${node.lengthPath}' is not an unsigned integer`,

@@ -112,7 +112,7 @@ describe("enum keys match by value", () => {
   });
 
   it.each(["true", "1"])(
-    "gives a layout entry the label of key %s as its output",
+    "reads a map by a boolean entry with the key %s",
     async (key) => {
       const token = descriptor(A, {
         "approve(address spender,uint256 amount)": {
@@ -135,16 +135,20 @@ describe("enum keys match by value", () => {
                     {
                       name: "kind",
                       schema: { type: "packed_bool", length: 1 },
-                      format: "enum",
                       visible: "never",
-                      params: REF,
                     },
                     {
                       name: "args",
                       schema: { type: "packed_bytes", toEnd: true },
                       label: "Call",
                       format: "calldata",
-                      params: { callee: A, selectorPath: "~.kind" },
+                      params: {
+                        callee: A,
+                        selector: {
+                          map: "$.metadata.maps.m",
+                          keyPath: "~.kind",
+                        },
+                      },
                     },
                   ],
                 },
@@ -152,7 +156,7 @@ describe("enum keys match by value", () => {
             ],
           },
         },
-        { enums: { e: { [key]: "0x095ea7b3" } } },
+        { maps: { m: { values: { [key]: "0x095ea7b3" } } } },
       );
       const args = call("approve(address spender,uint256 amount)", {
         spender: B,

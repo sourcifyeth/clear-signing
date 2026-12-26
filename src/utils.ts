@@ -161,6 +161,15 @@ export function parseBigInt(text: string): bigint | undefined {
   }
 }
 
+/** Parse a literal amount. A map can hold it as a JSON number. */
+export function parseAmount(value: unknown): bigint | undefined {
+  const text = typeof value === "number" ? String(value) : value;
+  // `BigInt("")` is 0.
+  if (typeof text !== "string" || text.trim() === "") return undefined;
+  const amount = parseBigInt(text);
+  return amount !== undefined && amount >= 0n ? amount : undefined;
+}
+
 /** Coerce an unknown value to bigint if possible. */
 export function coerceBigInt(value: unknown): bigint | undefined {
   if (typeof value === "bigint") return value;

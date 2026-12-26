@@ -61,20 +61,26 @@ export function formatWith(
   descriptors: Descriptor[],
   tx: Partial<Transaction> & { data: string },
   provider?: ExternalDataProvider,
+  codeAddress?: string,
 ): Promise<DisplayModel> {
   const full: Transaction = { chainId: 1, to: CONTRACT, ...tx };
+  const callee = codeAddress ?? full.to;
   const found = descriptors.find((d) =>
     d.context?.contract?.deployments?.some(
-      (x) => x.address?.toLowerCase() === full.to.toLowerCase(),
+      (x) => x.address?.toLowerCase() === callee.toLowerCase(),
     ),
   );
   if (!found) {
     return Promise.resolve({
-      warnings: [{ code: "NO_DESCRIPTOR", message: full.to }],
+      warnings: [{ code: "NO_DESCRIPTOR", message: callee }],
     });
   }
-  return formatCalldata(full, found, provider, (inner) =>
-    formatWith(descriptors, inner, provider),
+  return formatCalldata(
+    full,
+    found,
+    provider,
+    (inner, code) => formatWith(descriptors, inner, provider, code),
+    callee,
   );
 }
 

@@ -71,7 +71,6 @@
             "params": {
               "calleePath": "to",
               "amountPath": "value",
-              "spenderPath": "@.to",
               "operation": {
                 "expression": "operation",
                 "cases": {

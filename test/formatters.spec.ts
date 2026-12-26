@@ -1403,10 +1403,11 @@ describe("formatEnum", () => {
     expect(formatEnum(field, bool(false), meta).rendered).toBe("Deny all");
   });
 
-  it("returns type mismatch for non-uint/int/bool", () => {
-    const field = { params: { $ref: "$.metadata.enums.status" } };
-    const result = formatEnum(field, str("hello"), metadata);
-    expect(result.warning?.code).toBe("ARGUMENT_TYPE_MISMATCH");
+  it("matches a string only on the same characters", () => {
+    const field = { params: { $ref: "$.metadata.enums.names" } };
+    const names = { enums: { names: { hello: "Greeting" } } };
+    expect(formatEnum(field, str("hello"), names).rendered).toBe("Greeting");
+    expect(formatEnum(field, str("Hello"), names).warning).toBeDefined();
   });
 });
 
@@ -1582,6 +1583,7 @@ describe("calldata format", () => {
       chainId: 1,
       to: calleeAddr,
       data: "0xdeadbeef",
+      value: 0n,
     });
   });
 

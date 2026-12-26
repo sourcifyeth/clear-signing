@@ -80,12 +80,21 @@ export async function format(
   tx: Transaction,
   opts?: FormatOptions,
 ): Promise<DisplayModel> {
+  return formatCall(tx, opts, tx.to);
+}
+
+/** `codeAddress` is the callee of a delegatecall, else `tx.to`. */
+async function formatCall(
+  tx: Transaction,
+  opts: FormatOptions | undefined,
+  codeAddress: string,
+): Promise<DisplayModel> {
   try {
     let descriptor: Descriptor;
     try {
       const result = await resolveCalldataDescriptor(
         tx.chainId,
-        tx.to,
+        codeAddress,
         opts?.descriptorResolverOptions,
         opts?.externalDataProvider?.chainClient,
       );
@@ -110,20 +119,21 @@ export async function format(
         warnings: [
           warn(
             "DESCRIPTOR_FETCH_ERROR",
-            `Failed to resolve descriptor for chain ${tx.chainId} and address ${tx.to}: ${String(error)}`,
+            `Failed to resolve descriptor for chain ${tx.chainId} and address ${codeAddress}: ${String(error)}`,
           ),
         ],
       };
     }
 
-    const formatEmbeddedCalldata: FormatCalldata = (innerTx) =>
-      format(innerTx, opts);
+    const formatEmbeddedCalldata: FormatCalldata = (innerTx, innerCode) =>
+      formatCall(innerTx, opts, innerCode ?? innerTx.to);
 
     return await formatCalldata(
       tx,
       descriptor,
       opts?.externalDataProvider,
       formatEmbeddedCalldata,
+      codeAddress,
     );
   } catch (error) {
     return { warnings: [unexpectedErrorWarning(error)] };
@@ -268,8 +278,8 @@ export async function formatTypedData(
       };
     }
 
-    const formatEmbeddedCalldata: FormatCalldata = (innerTx) =>
-      format(innerTx, opts);
+    const formatEmbeddedCalldata: FormatCalldata = (innerTx, innerCode) =>
+      formatCall(innerTx, opts, innerCode ?? innerTx.to);
 
     return await formatEip712(
       typedData,

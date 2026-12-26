@@ -67,7 +67,7 @@
                 "label": "Command",
                 "switch": {
                   "expression": {
-                    "path": "commands.[$index]",
+                    "path": "commands.[]",
                     "mask": "0x7f"
                   },
                   "cases": {
@@ -649,7 +649,7 @@
                             "path": "~.transfers.[].to",
                             "label": "To",
                             "switch": {
-                              "expression": "~.transfers.[$index].to",
+                              "expression": "~.transfers.[].to",
                               "cases": {
                                 "0x0000000000000000000000000000000000000001": {
                                   "label": "The SwapProxy contract, not you"
@@ -712,7 +712,7 @@
                             "path": "~.params.[]",
                             "label": "Action",
                             "switch": {
-                              "expression": "~.actions.[$index]",
+                              "expression": "~.actions.[]",
                               "cases": {
                                 "0x06": {
                                   "(((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) poolKey,bool zeroForOne,uint128 amountIn,uint128 amountOutMinimum,uint256 minHopPriceX36,bytes hookData) swap)": {

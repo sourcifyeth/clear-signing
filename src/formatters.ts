@@ -13,13 +13,13 @@ import type {
   FormatCalldata,
   NftCollectionNameResult,
   TokenResult,
-  Transaction,
   Warning,
 } from "./types.js";
 import type { ArgumentValue, ResolvePath } from "./descriptor.js";
 import { invalidDescriptor } from "./errors.js";
 import { resolveOperation } from "./extended.js";
-import { applyMask } from "./switch.js";
+import { formatNestedCall } from "./nested.js";
+import { applyMask, selectEntry } from "./switch.js";
 import { resolveMetadataValue, resolvedToAddress } from "./descriptor.js";
 import {
   bytesToUnsignedBigInt,
@@ -27,6 +27,7 @@ import {
   formatAmountWithDecimals,
   hexToBytes,
   isAddressString,
+  parseAmount,
   parseBigInt,
   toChecksumAddress,
   warn,
@@ -736,14 +737,8 @@ export function formatEnum(
   value: ArgumentValue,
   metadata: DescriptorMetadata | undefined,
 ): RenderFieldResult {
-  if (value.type !== "uint" && value.type !== "int" && value.type !== "bool")
-    return typeMismatch(value, "uint, int or bool", "enum");
-  const masked = field.params?.mask
-    ? applyMask(
-        value.type === "bool" ? { type: "int", value: 0n } : value,
-        field.params.mask,
-      )
-    : value;
+  const { mask } = field.params ?? {};
+  const masked = mask === undefined ? value : applyMask(value, mask);
   const label = resolveEnumLabel(field, masked, metadata);
   if (!label) {
     return {
@@ -757,18 +752,7 @@ export function formatEnum(
   return { rendered: label };
 }
 
-/** The number an enum key stands for, or undefined if it can't match. */
-function enumKey(key: string): bigint | undefined {
-  const lower = key.toLowerCase();
-  if (lower === "true") return 1n;
-  if (lower === "false") return 0n;
-  return /^(-?\d+|0x[0-9a-f]+)$/.test(lower) ? BigInt(lower) : undefined;
-}
-
-/**
- * The label of the enum at `reference` for an integer or boolean. Keys match by
- * value (`"11"`, `"0x0b"`), so two keys for one value make the enum invalid.
- */
+/** The label of the enum at `$ref` for a value. */
 export function resolveEnumLabel(
   field: FieldFormatOptions,
   value: ArgumentValue,
@@ -776,22 +760,9 @@ export function resolveEnumLabel(
 ): string | undefined {
   const reference = field.params?.$ref;
   if (typeof reference !== "string") return undefined;
-  if (value.type !== "uint" && value.type !== "int" && value.type !== "bool") {
-    return undefined;
-  }
   const entries = resolveMetadataValue(metadata, reference);
   if (!entries || typeof entries !== "object") return undefined;
-
-  const labels = new Map<bigint, unknown>();
-  for (const [key, label] of Object.entries(entries)) {
-    const number = enumKey(key);
-    if (number === undefined) continue;
-    if (labels.has(number)) {
-      invalidDescriptor(`Two keys of '${reference}' match ${number}`);
-    }
-    labels.set(number, label);
-  }
-  const label = labels.get(BigInt(value.value));
+  const label = selectEntry(entries as Record<string, unknown>, value);
   return typeof label === "string" ? label : undefined;
 }
 
@@ -899,27 +870,43 @@ async function formatCalldata(
     params.operation === undefined
       ? undefined
       : resolveOperation(params.operation, resolvePath);
+  const amount = resolveAmountParam(fieldOptions, resolvePath);
+  const spender = resolveSpenderParam(fieldOptions, resolvePath);
+  // A delegatecall ignores both. Else a default would hide the error.
+  if (operation !== "DELEGATECALL") {
+    const unresolved =
+      amount === undefined &&
+      (params.amount !== undefined || params.amountPath !== undefined)
+        ? "amount or amountPath"
+        : spender === undefined &&
+            (params.spender !== undefined || params.spenderPath !== undefined)
+          ? "spender or spenderPath"
+          : undefined;
+    if (unresolved) {
+      return {
+        rendered: renderRaw(value),
+        warning: warn(
+          "FORMAT_PARAM_RESOLUTION_ERROR",
+          `${unresolved} param could not be resolved`,
+        ),
+      };
+    }
+  }
   const data = selector
     ? bytesToHex(new Uint8Array([...selector, ...value.bytes]))
     : bytesToHex(value.bytes);
-  const amount = resolveAmountParam(fieldOptions, resolvePath);
-  const spender = resolveSpenderParam(fieldOptions, resolvePath);
-
-  const tx: Transaction = { chainId, to: callee, data };
-  if (amount !== undefined) tx.value = amount;
-  if (spender !== undefined) tx.from = spender;
-
-  // A plain value transfer has no calldata to describe.
-  const result = data === "0x" ? {} : await formatCalldata(tx);
-
-  const embedded: EmbeddedCalldata = {
-    display: result,
-    callee: toChecksumAddress(hexToBytes(callee)),
-    ...(operation && { operation }),
-  };
+  const { embedded, warning } = await formatNestedCall(
+    { chainId, callee, data, operation, amount, spender },
+    resolvePath,
+    formatCalldata,
+  );
   if (chainId !== containerChainId) embedded.chainId = chainId;
 
-  return { rendered: data, embeddedCalldata: embedded };
+  return {
+    rendered: data,
+    embeddedCalldata: embedded,
+    ...(warning && { warning }),
+  };
 }
 
 /**
@@ -949,6 +936,7 @@ function resolveCallee(
 /**
  * Resolve the native currency amount for embedded calldata.
  * Maps to `@.value` in the nested transaction's container paths.
+ * Returns undefined if the param is not set or gives no amount.
  */
 function resolveAmountParam(
   field: FieldFormatOptions,
@@ -956,20 +944,19 @@ function resolveAmountParam(
 ): bigint | undefined {
   const params = field.params ?? {};
   const spec = params.amount ?? params.amountPath;
-  if (typeof spec !== "string") return undefined;
+  if (typeof spec !== "string") return parseAmount(spec);
 
   const resolved = resolvePath(spec);
-  if (resolved === undefined) {
-    return parseBigInt(spec);
+  if (resolved === undefined) return parseAmount(spec);
+  if (resolved.type === "uint" || resolved.type === "int") {
+    return resolved.value >= 0n ? resolved.value : undefined;
   }
-  if (resolved?.type === "uint" || resolved?.type === "int") {
-    return resolved.value;
-  }
-  if (resolved?.type === "string") {
-    return parseBigInt(resolved.value);
-  }
-  if (resolved?.type === "bytes" || resolved?.type === "bytes-slice") {
-    return bytesToUnsignedBigInt(resolved.bytes);
+  if (resolved.type === "string") return parseAmount(resolved.value);
+  if (resolved.type === "bytes" || resolved.type === "bytes-slice") {
+    // A slice past the end of the data is empty.
+    return resolved.bytes.length > 0
+      ? bytesToUnsignedBigInt(resolved.bytes)
+      : undefined;
   }
 
   return undefined;
@@ -978,6 +965,7 @@ function resolveAmountParam(
 /**
  * Resolve the spender address for embedded calldata.
  * Maps to `@.from` in the nested transaction's container paths.
+ * Returns undefined if the param is not set or gives no address.
  */
 function resolveSpenderParam(
   field: FieldFormatOptions,
@@ -1224,7 +1212,7 @@ function resolveChainId(
   | { hasChainIdParam: true; value: number | undefined } {
   const params = field.params ?? {};
   const spec = params.chainId ?? params.chainIdPath;
-  if (!spec) return { hasChainIdParam: false };
+  if (spec === undefined) return { hasChainIdParam: false };
 
   if (typeof spec === "number") return { hasChainIdParam: true, value: spec };
 

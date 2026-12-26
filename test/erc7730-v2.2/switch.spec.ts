@@ -249,16 +249,11 @@ describe("switch", () => {
 
 describe("iteration", () => {
   const SIG2 = "run(bytes commands,bytes[] inputs)";
-  const commands = {
-    path: "commands",
-    format: "customEncoding",
-    params: { type: "sequence", element: { type: "packed_uint", length: 1 } },
-  };
   const bySibling = {
     path: "inputs.[]",
     label: "Step",
     switch: {
-      expression: { path: "commands.[$index]" },
+      expression: { path: "commands.[]" },
       cases: {
         "0x00": {
           "(address to)": {
@@ -270,9 +265,9 @@ describe("iteration", () => {
   };
   const inputs = [abi("address to", { to: A }), abi("address to", { to: B })];
 
-  it("pairs each element with its command through $index", async () => {
+  it("pairs each element with its command through `.[]`", async () => {
     const d = descriptor(CONTRACT, {
-      [SIG2]: { intent: "Run", fields: [commands, bySibling] },
+      [SIG2]: { intent: "Run", fields: [bySibling] },
     });
     const model = await formatWith([d], {
       data: call(SIG2, { commands: "0x0000", inputs }),
@@ -286,16 +281,18 @@ describe("iteration", () => {
     ]);
   });
 
-  it("rejects a call with fewer commands than inputs", async () => {
-    const d = descriptor(CONTRACT, {
-      [SIG2]: { intent: "Run", fields: [commands, bySibling] },
-    });
-    const model = await formatWith([d], {
-      data: call(SIG2, { commands: "0x00", inputs }),
-    });
-    expect(model.fields).toBeUndefined();
-    expect(model.warnings?.length).toBe(1);
-  });
+  it.each(["0x00", "0x000000"])(
+    "rejects the commands %s for two inputs",
+    async (list) => {
+      const d = descriptor(CONTRACT, {
+        [SIG2]: { intent: "Run", fields: [bySibling] },
+      });
+      const model = await formatWith([d], {
+        data: call(SIG2, { commands: list, inputs }),
+      });
+      expect(codes(model)).toEqual(["PARAM_ARRAY_SIZE_MISMATCH"]);
+    },
+  );
 
   const bundle = descriptor(
     CONTRACT,
@@ -305,15 +302,8 @@ describe("iteration", () => {
         fields: [
           {
             iteration: "bundled",
-            label: "Step {$index}",
+            label: "Step {index}",
             fields: [
-              {
-                name: "selector",
-                path: "commands.[]",
-                format: "enum",
-                visible: "never",
-                params: { $ref: "$.metadata.enums.sel", mask: "0x7f" },
-              },
               {
                 path: "commands.[]",
                 label: "Allow revert",
@@ -324,7 +314,14 @@ describe("iteration", () => {
                 path: "inputs.[]",
                 label: "Call",
                 format: "calldata",
-                params: { calleePath: "@.to", selectorPath: "~.selector" },
+                params: {
+                  calleePath: "@.to",
+                  selector: {
+                    map: "$.metadata.maps.sel",
+                    keyPath: "commands.[]",
+                    mask: "0x7f",
+                  },
+                },
               },
             ],
           },
@@ -336,8 +333,14 @@ describe("iteration", () => {
       },
     },
     {
+      maps: {
+        sel: {
+          values: {
+            "0x00": call("ping(address who)", { who: A }).slice(0, 10),
+          },
+        },
+      },
       enums: {
-        sel: { "0x00": call("ping(address who)", { who: A }).slice(0, 10) },
         revert: { "0x00": "no", "0x80": "yes" },
       },
     },
@@ -346,7 +349,7 @@ describe("iteration", () => {
   // spec examples: both must resolve.
   const who = [abi("address who", { who: A }), abi("address who", { who: B })];
 
-  it("walks parallel arrays in lockstep with named fields", async () => {
+  it("walks parallel arrays in lockstep", async () => {
     const model = await formatWith([bundle], {
       data: call(SIG2, { commands: "0x0080", inputs: who }),
     });
@@ -369,11 +372,11 @@ describe("iteration", () => {
     expect(codes(model)).toEqual(["BUNDLED_ARRAY_SIZE_MISMATCH"]);
   });
 
-  it("rejects a command that is not in the enum", async () => {
+  it("rejects a command that is not in the map", async () => {
     const model = await formatWith([bundle], {
       data: call(SIG2, { commands: "0x0009", inputs: who }),
     });
-    expect(codes(model)).toEqual(["INVALID_FOR_INPUT"]);
+    expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
   });
 });
 
@@ -462,43 +465,16 @@ describe("`~` inside a bundle in a switch case", () => {
     ).toEqual([`To: ${A}`, "Amount: 1", `To: ${B}`, "Amount: 2"]);
   });
 
-  it("reads a sibling of the payload from a param, next to a name", async () => {
+  it("reads a sibling of the payload from a param", async () => {
     const model = await run(
-      withBundle(
-        { ...targets, name: "who" },
-        {
-          ...amounts,
-          format: "tokenAmount",
-          params: { tokenPath: "~.token" },
-        },
-        { path: "~.who", label: "Again", format: "raw" },
-      ),
+      withBundle(targets, {
+        ...amounts,
+        format: "tokenAmount",
+        params: { tokenPath: "~.token" },
+      }),
     );
     expect(model.warnings?.map((w) => w.code)).toBeUndefined();
-    expect(rows(model).join("\n")).toContain(`Again: ${B}`);
-  });
-
-  it.each(["token", "targets"])(
-    "rejects a name that collides with the member '%s'",
-    async (name) => {
-      const model = await run(withBundle({ ...amounts, name }));
-      expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
-    },
-  );
-});
-
-describe("name collisions", () => {
-  it("rejects a name that collides with an array parameter", async () => {
-    const d = descriptor(CONTRACT, {
-      "h(uint256 one,uint256[] list)": {
-        intent: "H",
-        fields: [{ path: "one", label: "One", format: "raw", name: "list" }],
-      },
-    });
-    const model = await formatWith([d], {
-      data: call("h(uint256 one,uint256[] list)", { one: 1n, list: [2n] }),
-    });
-    expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
+    expect(rows(model).join("\n")).toContain("Amount: 2");
   });
 });
 

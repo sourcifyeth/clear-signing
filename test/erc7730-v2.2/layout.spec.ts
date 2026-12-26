@@ -110,7 +110,7 @@ describe("object and sequence", () => {
   const txs = {
     type: "sequence",
     element: object(
-      entry("len", u(1)),
+      entry("len", u(1), { visible: "never" }),
       entry(
         "body",
         { type: "packed_bytes", lengthPath: "~.len" },
@@ -161,7 +161,7 @@ describe("object and sequence", () => {
     expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
   });
 
-  it("feeds a sibling enum's output to selectorPath", async () => {
+  it("maps a sibling entry to the selector", async () => {
     const token = descriptor(A, {
       "transfer(address to,uint256 amount)": {
         intent: "Send",
@@ -171,9 +171,7 @@ describe("object and sequence", () => {
     const outer = layout(
       object(
         entry("kind", u(1), {
-          format: "enum",
           visible: "never",
-          params: { $ref: "$.metadata.enums.sel" },
         }),
         entry("target", addr(20), { label: "Target", format: "addressName" }),
         entry(
@@ -182,12 +180,15 @@ describe("object and sequence", () => {
           {
             label: "Call",
             format: "calldata",
-            params: { calleePath: "~.target", selectorPath: "~.kind" },
+            params: {
+              calleePath: "~.target",
+              selector: { map: "$.metadata.maps.sel", keyPath: "~.kind" },
+            },
           },
         ),
       ),
       [],
-      { enums: { sel: { "1": "0xa9059cbb" } } },
+      { maps: { sel: { values: { "1": "0xa9059cbb" } } } },
     );
     const args = call("transfer(address to,uint256 amount)", {
       to: B,

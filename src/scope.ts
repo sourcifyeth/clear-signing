@@ -6,7 +6,7 @@
  */
 
 import type { ArgumentValue, BaseResolvePath } from "./descriptor.js";
-import { invalidDescriptor } from "./errors.js";
+import { invalidDescriptor, invalidForInput } from "./errors.js";
 
 export interface DecodedStore {
   values: Map<string, ArgumentValue>;
@@ -18,10 +18,8 @@ export interface Scope {
   local?: string;
   /** Prefix for `~.` paths. */
   tilde?: string;
-  /** The current step of a bundle: `~.name` reads its named fields. */
-  bundle?: { key: string; names: Set<string> };
-  /** `$index` of the innermost iteration. */
-  index?: number;
+  /** The step of the innermost iteration, which `.[]` in a param refers to. */
+  iteration?: { index: number; length: number };
 }
 
 export function createStore(): DecodedStore {
@@ -32,26 +30,37 @@ export function joinKey(prefix: string | undefined, rest: string): string {
   return prefix === undefined ? rest : `${prefix}.${rest}`;
 }
 
+/**
+ * `path` with its first `.[]` replaced by the element of the current
+ * iteration. The two arrays must have the same length.
+ */
+function elementPath(path: string, scope: Scope, store: DecodedStore): string {
+  const at = path.indexOf(".[]");
+  if (at === -1) return path;
+  if (!scope.iteration) {
+    invalidDescriptor(`'.[]' needs a field that iterates in '${path}'`);
+  }
+  const { index, length } = scope.iteration;
+  const key = storeKey(path.slice(0, at), scope, store);
+  const own = key === undefined ? 0 : arrayLength(store, key);
+  if (own !== length) {
+    invalidForInput(`'${path}' has ${own} elements instead of ${length}`);
+  }
+  return `${path.slice(0, at)}.[${index}]${path.slice(at + 3)}`;
+}
+
 /** Full store key of a path, or undefined if an index is out of range. */
 export function storeKey(
   path: string,
   scope: Scope,
   store: DecodedStore,
 ): string | undefined {
-  let p = path;
-  if (p.includes("$index")) {
-    if (scope.index === undefined) {
-      invalidDescriptor(`'$index' used outside an iteration in '${path}'`);
-    }
-    p = p.split("[$index]").join(`[${scope.index}]`);
-  }
+  let p = elementPath(path, scope, store);
   if (p.startsWith("#.")) p = p.slice(2);
   // A case whose tuple is an array has `~` itself as the array: `~.[]`.
   else if (p === "~") p = scope.tilde ?? p;
   else if (p.startsWith("~.")) {
-    const rest = p.slice(2);
-    const named = scope.bundle?.names.has(rest.split(".")[0]);
-    p = joinKey(named ? scope.bundle?.key : scope.tilde, rest);
+    p = joinKey(scope.tilde, p.slice(2));
   } else if (!p.startsWith("@.")) p = joinKey(scope.local, p);
   return resolveIndices(p, store);
 }

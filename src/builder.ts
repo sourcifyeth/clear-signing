@@ -388,10 +388,10 @@ function buildField(
   };
 }
 
-/** Strip `#.` and apply the group prefix to a structured data path. */
+/** Strip `#.`, or apply the group prefix to a path without a root. */
 function absolutePath(path: string, prefix: string | undefined): string {
-  const relative = stripStructuredRootPrefix(path);
-  return prefix ? `${prefix}.${relative}` : relative;
+  if (!prefix || path.startsWith("#.")) return stripStructuredRootPrefix(path);
+  return `${prefix}.${path}`;
 }
 
 /**

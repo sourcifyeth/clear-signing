@@ -26,14 +26,35 @@ const entry = (operation: number, to: string, value: number, data = "0x") =>
     data,
   );
 
-const batch = (to: string, ...entries: string[]) =>
+const SAFE = "0x41675C099F32341bf84BFc5382aF534df5C7461a";
+const EXEC =
+  "execTransaction(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,bytes signatures)";
+const ZERO = "0x" + "00".repeat(20);
+
+/** A Safe transaction that delegatecalls `to`. */
+const viaSafe = (to: string, data: string) =>
   formatWith(descriptors, {
-    to,
+    to: SAFE,
     from: B,
-    data: call("multiSend(bytes transactions)", {
-      transactions: packed(...entries),
+    data: call(EXEC, {
+      to,
+      value: 0,
+      data,
+      operation: 1,
+      safeTxGas: 0,
+      baseGas: 0,
+      gasPrice: 0,
+      gasToken: ZERO,
+      refundReceiver: ZERO,
+      signatures: "0x",
     }),
   });
+
+const multiSend = (...entries: string[]) =>
+  call("multiSend(bytes transactions)", { transactions: packed(...entries) });
+
+const batch = (to: string, ...entries: string[]) =>
+  viaSafe(to, multiSend(...entries));
 
 /** Rows without their indentation. */
 const lines = (model: Parameters<typeof rows>[0]) =>
@@ -57,11 +78,26 @@ describe("MultiSend", () => {
       ),
     );
     expect(out.filter((r) => /Operation|CALL/.test(r))).toEqual([
-      "Operation (1 = delegate call): 0",
+      "Operation: Delegate call",
+      "<DELEGATECALL>",
+      "Operation: Call",
       "<CALL>",
-      "Operation (1 = delegate call): 1",
+      "Operation: Delegate call",
       "<DELEGATECALL>",
     ]);
+  });
+
+  it("is described only when it is delegatecalled", async () => {
+    const direct = (to: string) =>
+      formatWith(descriptors, { to, from: B, data: multiSend(entry(0, A, 5)) });
+    expect(codes(await direct(MULTISEND))).toEqual(["CALL_TYPE_MISMATCH"]);
+    // MultiSendCallOnly also accepts a normal call.
+    expect(codes(await direct(CALL_ONLY))).toEqual([]);
+  });
+
+  it("does not describe a token transfer that the Safe delegatecalls", async () => {
+    const model = await viaSafe(SAFE.replace("41", "42"), "0xa9059cbb");
+    expect(JSON.stringify(model)).toContain("UNDESCRIBED_DELEGATECALL");
   });
 
   it("warns about a delegatecall that CallOnly would revert on", async () => {
@@ -72,7 +108,7 @@ describe("MultiSend", () => {
   it("rejects a batch whose last entry is cut short", async () => {
     const whole = entry(0, A, 0, "0x12345678");
     const model = await batch(MULTISEND, whole.slice(0, -2));
-    expect(codes(model)).toEqual(["INVALID_FOR_INPUT"]);
+    expect(rows(model)).toContain("  !INVALID_FOR_INPUT");
   });
 });
 
@@ -109,7 +145,8 @@ describe("DelegationManager", () => {
 
   it("shows a delegatecall execution as one", async () => {
     const model = await redeem("0xff", packed(A, "0x12345678"));
-    expect(problems(model)).toEqual([]);
+    // The target has no descriptor that allows it.
+    expect(problems(model)).toEqual(["field Call: UNDESCRIBED_DELEGATECALL"]);
     expect(lines(model)).toContain("<DELEGATECALL>");
   });
 

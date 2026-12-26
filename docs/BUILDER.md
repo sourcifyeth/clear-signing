@@ -310,7 +310,7 @@ interface BuildInputError {
 | other `@.` paths (`@.from`, `@.to`, `@.chainId`)                     | left out: the container sets them                                                     |
 | `path` with a byte slice (`data.[:4]`) or a fixed index (`list.[0]`) | left out: it names no whole input. The input is appended as uncovered                 |
 | `path` that names no argument (e.g. a typo)                          | left out. The inputs are appended as uncovered                                        |
-| path params (`tokenPath`, map `keyPath`, ...)                        | absolute like `path`: `#.` stripped, group prefix applied                             |
+| path params (`tokenPath`, map `keyPath`, ...)                        | absolute like `path`: `#.` stripped, or group prefix applied                          |
 | a second field with the same `path`                                  | left out: one input for each path. The first field is the input                       |
 | a field with another field inside it (`order` and `order.fee`)       | left out, in any order. The inner fields are the inputs; uncovered parts are appended |
 | `$.metadata` value in `params`                                       | resolved to its constant. `$ref` of an enum becomes `options`                         |

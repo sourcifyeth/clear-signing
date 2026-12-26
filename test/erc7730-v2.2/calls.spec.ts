@@ -99,6 +99,43 @@ describe("interaction", () => {
     ]);
   });
 
+  const withParams = (params: Record<string, unknown>) => {
+    const interaction = {
+      callee: A,
+      signature: "grant(address,uint256)",
+      args: [{ path: "account" }, { value: 9 }],
+      ...params,
+    };
+    const format = { fields: [{ label: "Reward", interaction }] };
+    return formatWith([descriptor(CONTRACT, { [SIG]: format }), callee], {
+      data: call(SIG, { target: A, account: B, amount: 1n, fee: 3n }),
+    });
+  };
+
+  it.each([
+    [{ amount: "a lot" }, "INVALID_DESCRIPTOR"],
+    [{ amount: "" }, "INVALID_DESCRIPTOR"],
+    [{ amount: "-1" }, "INVALID_DESCRIPTOR"],
+    [{ amount: 1.5 }, "INVALID_DESCRIPTOR"],
+    [{ amountPath: "" }, "INVALID_FOR_INPUT"],
+    [{ amountPath: "missing" }, "INVALID_FOR_INPUT"],
+    [{ spender: "" }, "INVALID_DESCRIPTOR"],
+    [{ spender: "0x1234" }, "INVALID_DESCRIPTOR"],
+    [{ spender: 5 }, "INVALID_DESCRIPTOR"],
+    [{ spenderPath: "" }, "INVALID_FOR_INPUT"],
+    [{ spenderPath: "missing" }, "INVALID_FOR_INPUT"],
+  ])("is an error if %j does not resolve", async (params, code) => {
+    const model = await withParams(params);
+    expect(codes(model)).toEqual([code]);
+    expect(model.fields).toBeUndefined();
+  });
+
+  it.each([["5"], ["0x05"], [5]])("has the amount %j", async (amount) => {
+    const out = rows(await withParams({ amount, spender: B }));
+    expect(out).toContain("  Value: 5");
+    expect(out).toContain(`  Caller: ${B}`);
+  });
+
   it("dispatches a whole call with a top-level switch", async () => {
     const top = descriptor(CONTRACT, {
       "do(uint8 kind,address who)": {
@@ -147,7 +184,11 @@ describe("$fallback", () => {
                 params: {
                   type: "object",
                   entries: [
-                    { name: "tag", schema: { type: "packed_uint", length: 1 } },
+                    {
+                      name: "tag",
+                      visible: "never",
+                      schema: { type: "packed_uint", length: 1 },
+                    },
                     {
                       name: "amount",
                       label: "Amount",
@@ -185,7 +226,7 @@ describe("$fallback", () => {
   });
 });
 
-describe("operation over a value that reads as text", () => {
+describe("operation over an entry shown as an enum", () => {
   const SIG = "run(bytes packed)";
   const uintEntry = (name: string, length: number) => ({
     name,
@@ -231,12 +272,13 @@ describe("operation over a value that reads as text", () => {
     { enums: { operation: { "0": "Call", "1": "Delegate call" } } },
   );
 
-  // The entry's output is the label, so "0x01" no longer matches. Falling to
-  // $default would show a delegatecall as a plain call.
-  it("does not fall back to $default", async () => {
+  // The label is only for display. Matching it instead of the number would fall
+  // to $default and show a delegatecall as a plain call.
+  it("reads the number, not the label", async () => {
     const model = await formatWith([d], {
       data: call(SIG, { packed: packed(uint(1, 1), "0x12345678") }),
     });
-    expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
+    expect(rows(model)).toContain("Operation: Delegate call");
+    expect(rows(model)).toContain("  <DELEGATECALL>");
   });
 });

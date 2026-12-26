@@ -28,7 +28,7 @@
         "fields": [
           {
             "iteration": "bundled",
-            "label": "Execution {$index}",
+            "label": "Execution {index}",
             "fields": [
               {
                 "path": "modes.[].[1:2]",
@@ -42,7 +42,7 @@
                 "path": "executionCallDatas.[]",
                 "label": "Call",
                 "switch": {
-                  "expression": "modes.[$index].[0:1]",
+                  "expression": "modes.[].[0:1]",
                   "cases": {
                     "0x00": {
                       "format": "customEncoding",
@@ -152,7 +152,7 @@
                 "path": "permissionContexts.[]",
                 "label": "Authority",
                 "switch": {
-                  "expression": "permissionContexts.[$index].[31:32]",
+                  "expression": "permissionContexts.[].[31:32]",
                   "cases": {
                     "$default": {
                       "((address delegate,address delegator,bytes32 authority,(address enforcer,bytes terms,bytes args)[] caveats,uint256 salt,bytes signature)[] chain)": {

@@ -14,6 +14,8 @@ MSG_SENDER = "0x0000000000000000000000000000000000000001"
 BALANCE = "0x8" + "0" * 63  # ActionConstants.CONTRACT_BALANCE
 MAX160 = "0x" + "f" * 40
 MAX256 = "0x" + "f" * 64
+# How `multicall` runs the functions of its own contract.
+SELF_DELEGATECALL = {"calleePath": "@.to", "operation": "DELEGATECALL"}
 
 
 def write(name, owner, contract, deployments, formats, metadata=None):
@@ -70,9 +72,7 @@ def fmt_case(f):
 
 def sentinel(f, key, text):
     """`f`, except that the magic value `key` is shown as `text`."""
-    # In an iteration the expression names the current element by `$index`.
-    current = f["path"].replace(".[]", ".[$index]")
-    return switch(f["path"], f["label"], current,
+    return switch(f["path"], f["label"], f["path"],
                   {key: {"label": text}, "$default": fmt_case(f)})
 
 
@@ -201,7 +201,7 @@ def actions_tuple(intent, cases):
     """`abi.encode(bytes actions, bytes[] params)`, as used by v4 routers."""
     return tup("(bytes actions,bytes[] params)", intent, [
         {"path": "~.params.[]", "label": "Action",
-         "switch": {"expression": "~.actions.[$index]", "cases": cases}},
+         "switch": {"expression": "~.actions.[]", "cases": cases}},
     ])
 
 
@@ -347,7 +347,7 @@ def router_commands(v21, mask):
                   {"$ref": "$.metadata.enums.allowRevert", "mask": "0x80"}),
             {"path": "inputs.[]", "label": "Command",
              "switch": {
-                 "expression": {"path": "commands.[$index]", "mask": mask},
+                 "expression": {"path": "commands.[]", "mask": mask},
                  "cases": cases}},
         ],
     }
@@ -462,7 +462,7 @@ write("v4-position-manager.json", "Uniswap", "v4 PositionManager",
               ]},
           "multicall(bytes[] data)": {
               "intent": "Multiple calls",
-              "fields": [field("data.[]", "Call", "calldata", {"calleePath": "@.to"})]},
+              "fields": [field("data.[]", "Call", "calldata", SELF_DELEGATECALL)]},
           "initializePool((address currency0,address currency1,uint24 fee,"
           "int24 tickSpacing,address hooks) key,uint160 sqrtPriceX96)": {
               "intent": "Create v4 pool",
@@ -563,11 +563,11 @@ metric = dict([
 metric.update({
     "multicall(bytes[] data)": {
         "intent": "Multiple calls",
-        "fields": [field("data.[]", "Call", "calldata", {"calleePath": "@.to"})]},
+        "fields": [field("data.[]", "Call", "calldata", SELF_DELEGATECALL)]},
     "sequence((bytes data,uint8 onSuccess,uint8 onFailure)[] calls)": {
         "intent": "Sequence of calls",
-        "fields": [{"iteration": "bundled", "label": "Step {$index}", "fields": [
-            field("calls.[].data", "Call", "calldata", {"calleePath": "@.to"}),
+        "fields": [{"iteration": "bundled", "label": "Step {index}", "fields": [
+            field("calls.[].data", "Call", "calldata", SELF_DELEGATECALL),
             field("calls.[].onSuccess", "If it succeeds", "enum",
                   {"$ref": "$.metadata.enums.onSuccess"}),
             field("calls.[].onFailure", "If it fails", "enum",
@@ -803,7 +803,7 @@ meta_commands = {
         field("commands.[]", "May fail", "enum",
               {"$ref": "$.metadata.enums.allowRevert", "mask": "0x80"}),
         {"path": "inputs.[]", "label": "Command",
-         "switch": {"expression": {"path": "commands.[$index]", "mask": "0x7f"},
+         "switch": {"expression": {"path": "commands.[]", "mask": "0x7f"},
                     "cases": metarouter_cases()}},
     ],
 }
@@ -844,12 +844,12 @@ write("delegation-manager.json", "MetaMask", "DelegationManager",
           "redeemDelegations(bytes[] permissionContexts,bytes32[] modes,"
           "bytes[] executionCallDatas)": {
               "intent": "Redeem delegated permissions",
-              "fields": [{"iteration": "bundled", "label": "Execution {$index}",
+              "fields": [{"iteration": "bundled", "label": "Execution {index}",
                           "fields": [
                   field("modes.[].[1:2]", "If it fails", "enum",
                         {"$ref": "$.metadata.enums.execType"}),
                   switch("executionCallDatas.[]", "Call",
-                         "modes.[$index].[0:1]", {
+                         "modes.[].[0:1]", {
                              "0x00": execution(),
                              "0x01": {"(address target,uint256 value,bytes callData)[]": {
                                  "intent": "Batch", "fields": [
@@ -862,7 +862,7 @@ write("delegation-manager.json", "MetaMask", "DelegationManager",
                              "0xff": execution("DELEGATECALL"),
                              "$default": "reject"}),
                   switch("permissionContexts.[]", "Authority",
-                         "permissionContexts.[$index].[31:32]", {
+                         "permissionContexts.[].[31:32]", {
                              "$default": tup(delegations, "Delegation chain", [
                                  {"path": "~.chain.[]", "fields": [
                                      address("delegator", "Granted by"),
@@ -896,7 +896,7 @@ write("safe.json", "Safe", "Safe", [
             field("value", "Value", "amount"),
             field("data", "Transaction", "calldata", {
                 "calleePath": "to", "amountPath": "value",
-                "spenderPath": "@.to", "operation": OPERATION}),
+                "operation": OPERATION}),
             field("gasPrice", "Refund gas price", "raw",
                   visible={"ifNotIn": [0]}),
             field("gasToken", "Refund token", "addressName",
@@ -908,9 +908,8 @@ write("safe.json", "Safe", "Safe", [
 
 
 def multisend(call_only):
-    # Not an `enum`: the entry's output would be the label, and the
-    # `operation` cases below match the number.
-    operation = {"name": "operation", "label": "Operation (1 = delegate call)",
+    operation = {"name": "operation", "label": "Operation", "format": "enum",
+                 "params": {"$ref": "$.metadata.enums.operation"},
                  "schema": {"type": "packed_uint", "length": 1}}
     if call_only:
         # The contract reverts on anything but CALL, so there is no row.
@@ -918,6 +917,9 @@ def multisend(call_only):
                      "schema": {"type": "packed_uint", "length": 1}}
     return {"multiSend(bytes transactions)": {
         "intent": "Execute batch",
+        # MultiSend reverts on a normal call. MultiSendCallOnly does not, and
+        # then makes the calls itself.
+        "callTypes": ["CALL", "DELEGATECALL"] if call_only else ["DELEGATECALL"],
         "fields": [{
             "path": "transactions", "format": "customEncoding",
             "params": {"type": "sequence", "element": {"type": "object", "entries": [
@@ -926,13 +928,12 @@ def multisend(call_only):
                  "schema": {"type": "packed_address", "length": 20}},
                 {"name": "value", "label": "Value", "format": "amount",
                  "schema": {"type": "packed_uint", "length": 32}},
-                {"name": "dataLength",
+                {"name": "dataLength", "visible": "never",
                  "schema": {"type": "packed_uint", "length": 32}},
                 {"name": "data", "label": "Data", "format": "calldata",
                  "schema": {"type": "packed_bytes", "lengthPath": "~.dataLength"},
                  "params": {
                      "calleePath": "~.to", "amountPath": "~.value",
-                     "spenderPath": "@.from",
                      "operation": {"expression": "~.operation", "cases": {
                          "0x00": "CALL", "0x01": "DELEGATECALL"}}}},
             ]}}}]}}
@@ -943,7 +944,7 @@ write("safe-multisend.json", "Safe", "MultiSend", [
     "0x998739BFdAAdde7C933B942a68053933098f9EDa",  # 1.3.0 eip155
     "0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526",  # 1.4.1
     "0x218543288004CD07832472D464648173c77D7eB7",  # 1.5.0
-], multisend(False))
+], multisend(False), {"enums": {"operation": {"0": "Call", "1": "Delegate call"}}})
 write("safe-multisend-call-only.json", "Safe", "MultiSendCallOnly", [
     "0x40A2aCCbd92BCA938b02010E17A5b8929b49130D",  # 1.3.0
     "0xA1dabEF33b3B82c7814B6D82A79e50F4AC44102B",  # 1.3.0 eip155

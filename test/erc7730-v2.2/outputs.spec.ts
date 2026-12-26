@@ -9,13 +9,12 @@ import {
 } from "./helpers.js";
 
 const u8 = { type: "packed_uint", length: 1 };
-const REF = { $ref: "$.metadata.enums.e" };
 
-function run(fields: unknown[], data: string, label: string) {
+function run(fields: unknown[], data: string) {
   const d = descriptor(
     CONTRACT,
     { "f(bytes data)": { intent: "F", fields } },
-    { enums: { e: { "1": label } } },
+    { enums: { e: { "1": "One" } } },
   );
   return formatWith([d], { data: call("f(bytes data)", { data }) });
 }
@@ -26,83 +25,97 @@ const layout = (...entries: unknown[]) => ({
   params: { type: "object", entries },
 });
 
-const dispatch = (path: string) => ({
-  path: "data.body",
-  label: "Body",
-  switch: {
-    expression: path,
-    cases: { "0x01": { label: "one" }, $default: { label: "other" } },
-  },
-});
-
-describe("a path expression cannot read an enum output", () => {
-  // A label that is text, and one that reads as bytes.
-  it.each(["DELEGATECALL", "0xa9059cbb"])(
-    "of a layout entry labelled %s",
-    async (label) => {
-      const model = await run(
-        [
-          layout(
-            {
-              name: "kind",
-              schema: u8,
-              format: "enum",
-              params: REF,
-              visible: "never",
-            },
-            { name: "body", schema: { type: "packed_bytes", toEnd: true } },
-          ),
-          dispatch("data.kind"),
-        ],
-        "0x01ff",
-        label,
-      );
-      expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
-    },
-  );
-
-  it("of a named field", async () => {
-    const d = descriptor(
-      CONTRACT,
-      {
-        "f(uint8 kind,bytes data)": {
-          intent: "F",
-          fields: [
-            {
-              path: "kind",
-              name: "kindName",
-              format: "enum",
-              params: REF,
-              visible: "never",
-            },
-            {
-              path: "data",
-              label: "Body",
-              switch: {
-                expression: "kindName",
-                cases: { $default: { label: "other" } },
-              },
-            },
-          ],
+describe("a path to a layout entry", () => {
+  it("reads the decoded value, not the label of its enum", async () => {
+    const model = await run(
+      [
+        layout(
+          {
+            name: "kind",
+            label: "Kind",
+            schema: u8,
+            format: "enum",
+            params: { $ref: "$.metadata.enums.e" },
+          },
+          { name: "body", schema: { type: "packed_bytes", toEnd: true } },
+        ),
+        {
+          path: "data.body",
+          label: "Body",
+          switch: {
+            expression: "data.kind",
+            cases: { "0x01": { label: "one" }, $default: { label: "other" } },
+          },
         },
-      },
-      { enums: { e: { "1": "one" } } },
+      ],
+      "0x01ff",
     );
-    const model = await formatWith([d], {
-      data: call("f(uint8 kind,bytes data)", { kind: 1n, data: "0x" }),
-    });
-    expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
+    expect(rows(model)).toEqual(["Kind: One", "Body: one"]);
   });
 });
 
-describe("a layout entry without label or format", () => {
-  it("is not displayed because it has a visibility rule", async () => {
-    const model = await run(
+describe("every decoded entry is shown or explicitly hidden", () => {
+  const field = (path: string) => ({ path, label: "X", format: "raw" });
+  const bytes = { type: "sequence", element: u8 };
+
+  it.each([
+    [
+      "has neither a label nor a display field",
+      [layout({ name: "a", schema: u8 })],
+    ],
+    [
+      "has only an ifNotIn rule",
       [layout({ name: "a", schema: u8, visible: { ifNotIn: [0] } })],
-      "0x05",
-      "x",
-    );
+    ],
+    [
+      "is a sequence of primitives that no field displays",
+      [layout({ name: "a", schema: bytes })],
+    ],
+    [
+      "is in a switch case and has no label",
+      [
+        {
+          path: "data",
+          label: "X",
+          switch: {
+            expression: "data.[0:1]",
+            cases: {
+              "0x05": {
+                format: "customEncoding",
+                params: {
+                  type: "object",
+                  entries: [{ name: "a", schema: u8 }],
+                },
+              },
+            },
+          },
+        },
+      ],
+    ],
+  ])("rejects an entry that %s", async (_name, fields) => {
+    expect(codes(await run(fields, "0x05"))).toEqual(["INVALID_DESCRIPTOR"]);
+  });
+
+  it.each([
+    ["is hidden", [layout({ name: "a", schema: u8, visible: "never" })], 0],
+    [
+      "must match a value",
+      [layout({ name: "a", schema: u8, visible: { mustMatch: [5] } })],
+      0,
+    ],
+    [
+      "is displayed by a field",
+      [layout({ name: "a", schema: u8 }), field("data.a")],
+      1,
+    ],
+    [
+      "has one of its elements displayed",
+      [layout({ name: "a", schema: bytes }), field("data.a.[-1]")],
+      1,
+    ],
+  ])("accepts an entry that %s", async (_name, fields, shown) => {
+    const model = await run(fields, "0x05");
     expect(model.warnings).toBeUndefined();
-    expect(rows(model)).toEqual([]);
+    expect(rows(model)).toHaveLength(shown);
   });
 });

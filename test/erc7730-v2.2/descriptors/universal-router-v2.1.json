@@ -47,7 +47,7 @@
                 "label": "Command",
                 "switch": {
                   "expression": {
-                    "path": "commands.[$index]",
+                    "path": "commands.[]",
                     "mask": "0x7f"
                   },
                   "cases": {
@@ -639,7 +639,7 @@
                             "path": "~.transfers.[].to",
                             "label": "To",
                             "switch": {
-                              "expression": "~.transfers.[$index].to",
+                              "expression": "~.transfers.[].to",
                               "cases": {
                                 "0x02": {
                                   "label": "Router (kept for a later step)"
@@ -704,7 +704,7 @@
                             "path": "~.params.[]",
                             "label": "Action",
                             "switch": {
-                              "expression": "~.actions.[$index]",
+                              "expression": "~.actions.[]",
                               "cases": {
                                 "0x06": {
                                   "(((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) poolKey,bool zeroForOne,uint128 amountIn,uint128 amountOutMinimum,uint256 minHopPriceX36,bytes hookData) swap)": {
@@ -1342,7 +1342,7 @@
                 "label": "Command",
                 "switch": {
                   "expression": {
-                    "path": "commands.[$index]",
+                    "path": "commands.[]",
                     "mask": "0x7f"
                   },
                   "cases": {
@@ -1934,7 +1934,7 @@
                             "path": "~.transfers.[].to",
                             "label": "To",
                             "switch": {
-                              "expression": "~.transfers.[$index].to",
+                              "expression": "~.transfers.[].to",
                               "cases": {
                                 "0x02": {
                                   "label": "Router (kept for a later step)"
@@ -1999,7 +1999,7 @@
                             "path": "~.params.[]",
                             "label": "Action",
                             "switch": {
-                              "expression": "~.actions.[$index]",
+                              "expression": "~.actions.[]",
                               "cases": {
                                 "0x06": {
                                   "(((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) poolKey,bool zeroForOne,uint128 amountIn,uint128 amountOutMinimum,uint256 minHopPriceX36,bytes hookData) swap)": {
@@ -2629,7 +2629,7 @@
                 "label": "Command",
                 "switch": {
                   "expression": {
-                    "path": "commands.[$index]",
+                    "path": "commands.[]",
                     "mask": "0x7f"
                   },
                   "cases": {
@@ -3221,7 +3221,7 @@
                             "path": "~.transfers.[].to",
                             "label": "To",
                             "switch": {
-                              "expression": "~.transfers.[$index].to",
+                              "expression": "~.transfers.[].to",
                               "cases": {
                                 "0x02": {
                                   "label": "Router (kept for a later step)"
@@ -3286,7 +3286,7 @@
                             "path": "~.params.[]",
                             "label": "Action",
                             "switch": {
-                              "expression": "~.actions.[$index]",
+                              "expression": "~.actions.[]",
                               "cases": {
                                 "0x06": {
                                   "(((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) poolKey,bool zeroForOne,uint128 amountIn,uint128 amountOutMinimum,uint256 minHopPriceX36,bytes hookData) swap)": {

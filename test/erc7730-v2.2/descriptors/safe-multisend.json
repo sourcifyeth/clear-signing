@@ -25,12 +25,19 @@
   },
   "metadata": {
     "owner": "Safe",
-    "contractName": "MultiSend"
+    "contractName": "MultiSend",
+    "enums": {
+      "operation": {
+        "0": "Call",
+        "1": "Delegate call"
+      }
+    }
   },
   "display": {
     "formats": {
       "multiSend(bytes transactions)": {
         "intent": "Execute batch",
+        "callTypes": ["DELEGATECALL"],
         "fields": [
           {
             "path": "transactions",
@@ -42,7 +49,11 @@
                 "entries": [
                   {
                     "name": "operation",
-                    "label": "Operation (1 = delegate call)",
+                    "label": "Operation",
+                    "format": "enum",
+                    "params": {
+                      "$ref": "$.metadata.enums.operation"
+                    },
                     "schema": {
                       "type": "packed_uint",
                       "length": 1
@@ -68,6 +79,7 @@
                   },
                   {
                     "name": "dataLength",
+                    "visible": "never",
                     "schema": {
                       "type": "packed_uint",
                       "length": 32
@@ -84,7 +96,6 @@
                     "params": {
                       "calleePath": "~.to",
                       "amountPath": "~.value",
-                      "spenderPath": "@.from",
                       "operation": {
                         "expression": "~.operation",
                         "cases": {

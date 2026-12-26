@@ -6,14 +6,14 @@
 import type {
   DescriptorFieldFormat,
   DescriptorFieldGroup,
-  DescriptorInteraction,
+  DescriptorFieldFormatParams,
   DescriptorLayoutNode,
+  DescriptorMapReference,
   DescriptorOperation,
   DescriptorSwitch,
   DescriptorSwitchCase,
   DisplayField,
   DisplayFieldGroup,
-  Transaction,
 } from "./types.js";
 import type {
   ArgumentValue,
@@ -23,20 +23,32 @@ import type {
 import { isFieldGroup, resolvedToAddress } from "./descriptor.js";
 import { FormatError, invalidDescriptor, invalidForInput } from "./errors.js";
 import type { FieldContext, Item } from "./fields.js";
-import { childContext, processFields, processSingleField } from "./fields.js";
+import {
+  childContext,
+  processFields,
+  processSingleField,
+  resolveParamMapReferences,
+} from "./fields.js";
 import { decodeArgumentList, parseFunctionSignatureKey } from "./calldata.js";
 import type { LayoutTree } from "./layout.js";
 import {
   decodeLayout,
   entrySchema,
+  isComplexNode,
   readPrimitive,
   validateLayout,
 } from "./layout.js";
 import { storeKey } from "./scope.js";
 import { applyMask, selectCase } from "./switch.js";
 import { encodeCall } from "./builder.js";
-import { resolveEnumLabel } from "./formatters.js";
-import { bytesToHex, toChecksumAddress, warn } from "./utils.js";
+import { formatNestedCall, hiddenDelegatecalls } from "./nested.js";
+import {
+  bytesToHex,
+  isAddressString,
+  parseAmount,
+  toChecksumAddress,
+  warn,
+} from "./utils.js";
 
 function pathOf(field: DescriptorFieldFormat): string {
   return field.path ?? invalidDescriptor(`'${field.label}' needs a path`);
@@ -82,30 +94,13 @@ function decodeAt(
   ctx: FieldContext,
 ): LayoutTree {
   const engine = engineOf(ctx);
-  const tree = decodeLayout(layout, buffer, key, engine.store, {
-    length: (path, objectKey) =>
-      childContext(ctx, {
-        ...ctx.scope,
-        local: objectKey,
-        tilde: objectKey,
-        bundle: undefined,
-      }).resolvePath(path) as ArgumentValue | undefined,
-    output: (entry, value) => {
-      if (entry.format !== "enum") return value;
-      if (value.type !== "uint" && value.type !== "bool") return value;
-      const masked = entry.params?.mask
-        ? applyMask(value, entry.params.mask)
-        : value;
-      const label = resolveEnumLabel(
-        { params: entry.params },
-        masked,
-        ctx.metadata,
-      );
-      // An enum that is only shown may miss; the row then warns.
-      if (label === undefined) return value;
-      return toValue(label);
-    },
-  });
+  const length = (path: string, objectKey: string | undefined) =>
+    childContext(ctx, {
+      ...ctx.scope,
+      local: objectKey,
+      tilde: objectKey,
+    }).resolvePath(path) as ArgumentValue | undefined;
+  const tree = decodeLayout(layout, buffer, key, engine.store, length);
   markInline(tree, ctx);
   return tree;
 }
@@ -130,12 +125,83 @@ function markInline(tree: LayoutTree, ctx: FieldContext): void {
   }
 }
 
-/** Decode the `customEncoding` fields up front: later paths may read them. */
+/** The path without its root, with every index and slice as `[]`. */
+function addressOf(path: string): string {
+  return path.replace(/^[#~]\./, "").replace(/\.\[[^\]]*\]/g, ".[]");
+}
+
+/** Paths of the display fields in a list, also of those inside groups. */
+function displayedPaths(
+  fields: (DescriptorFieldFormat | DescriptorFieldGroup)[],
+): string[] {
+  return fields.flatMap((field) => {
+    if (!isFieldGroup(field)) {
+      return field.path === undefined ? [] : [addressOf(field.path)];
+    }
+    const prefix = field.path === undefined ? "" : `${addressOf(field.path)}.`;
+    return displayedPaths(field.fields ?? []).flatMap((path) => [
+      path,
+      prefix + path,
+    ]);
+  });
+}
+
+/**
+ * Every decoded value must be shown or explicitly hidden, so that the user
+ * signs nothing that the descriptor silently leaves out.
+ */
+function requireShown(
+  node: DescriptorLayoutNode,
+  path: string,
+  addressed: string[],
+  hidden = false,
+): void {
+  const isAddressed = (path: string) =>
+    addressed.some((a) =>
+      [a, a.replace(/\.\[\]$/, "")].some(
+        (p) => p === path || p.endsWith(`.${path}`),
+      ),
+    );
+  if (node.type === "sequence") {
+    const { element } = node;
+    if (isComplexNode(element)) {
+      requireShown(element, `${path}.[]`, addressed, hidden);
+    } else if (!hidden && !addressed.some((a) => a.endsWith(`${path}.[]`))) {
+      invalidDescriptor(
+        `The elements of '${path}' are neither shown nor hidden`,
+      );
+    }
+    return;
+  }
+  if (node.type !== "object") return;
+  for (const entry of node.entries) {
+    const at = `${path}.${entry.name}`;
+    const schema = entrySchema(entry);
+    const { visible } = entry;
+    if (isComplexNode(schema)) {
+      requireShown(schema, at, addressed, hidden || visible === "never");
+    } else if (
+      entry.label === undefined &&
+      entry.format === undefined &&
+      visible !== "never" &&
+      !(typeof visible === "object" && "mustMatch" in visible) &&
+      !isAddressed(at)
+    ) {
+      invalidDescriptor(`Entry '${at}' is neither shown nor hidden`);
+    }
+  }
+}
+
+/**
+ * Decode the `customEncoding` fields up front: later paths may read them.
+ * Returns the context for processing the fields.
+ */
 export function predecode(
   fields: (DescriptorFieldFormat | DescriptorFieldGroup)[],
   ctx: FieldContext,
-): void {
-  if (!ctx.engine) return;
+): FieldContext {
+  if (!ctx.engine) return ctx;
+  const addressed = [...(ctx.addressed ?? []), ...displayedPaths(fields)];
   for (const field of fields) {
     if (isFieldGroup(field) || field.format !== "customEncoding") continue;
     const base = pathOf(field);
@@ -152,16 +218,30 @@ export function predecode(
         decodeAt(layout, requireBytes(path, ctx), key, ctx),
       );
     }
+    requireShown(layout, addressOf(base), addressed, field.visible === "never");
   }
+  return { ...ctx, addressed };
+}
+
+/** True if an entry of the layout can describe a delegatecall. */
+function hasOperation(node: DescriptorLayoutNode): boolean {
+  if (node.type === "sequence") return hasOperation(node.element);
+  if (node.type !== "object") return false;
+  return node.entries.some(
+    (entry) =>
+      entry.params?.operation !== undefined || hasOperation(entrySchema(entry)),
+  );
 }
 
 export async function renderCustomEncoding(
   field: DescriptorFieldFormat,
   ctx: FieldContext,
+  hide = false,
 ): Promise<Item[]> {
   const tree = engineOf(ctx).layouts.get(requireKey(pathOf(field), ctx));
   if (!tree) invalidDescriptor(`'${field.path}' was not decoded`);
-  if (field.visible === "never") return [];
+  const layout = field.params as unknown as DescriptorLayoutNode;
+  if (hide && !hasOperation(layout)) return [];
   const items = await renderTree(tree, ctx);
   if (items.length === 0 || field.label === undefined) return items;
   return [{ label: field.label, fields: items }];
@@ -174,10 +254,7 @@ async function renderTree(
   const items: Item[] = [];
   if (tree.kind === "sequence") {
     for (let i = 0; i < tree.items.length; i++) {
-      const rows = await renderTree(
-        tree.items[i],
-        childContext(ctx, { ...ctx.scope, index: i }),
-      );
+      const rows = await renderTree(tree.items[i], ctx);
       if (rows.length > 0) items.push({ fields: rows });
     }
     return items;
@@ -186,12 +263,15 @@ async function renderTree(
 
   const inner = childContext(
     ctx,
-    { ...ctx.scope, local: tree.key, tilde: tree.key, bundle: undefined },
+    { ...ctx.scope, local: tree.key, tilde: tree.key },
     { synthetic: true },
   );
   for (const { entry, tree: child } of tree.entries) {
     if (child.kind !== "value") {
-      const rows = await renderTree(child, inner);
+      let rows = await renderTree(child, inner);
+      if (entry.visible === "never") {
+        rows = hiddenDelegatecalls(rows, ctx.resolvePath);
+      }
       if (rows.length > 0) {
         if (entry.label === undefined) items.push(...rows);
         else items.push({ label: entry.label, fields: rows });
@@ -203,19 +283,9 @@ async function renderTree(
       entry.format !== undefined ||
       // A `mustMatch` is checked here; it never adds a row.
       (typeof entry.visible === "object" && "mustMatch" in entry.visible);
-    if (!shown || entry.visible === "never") continue;
+    if (!shown) continue;
 
     const label = entry.label ?? entry.name;
-    const value = engineOf(ctx).store.values.get(child.key);
-    if (entry.format === "enum" && value?.type === "string") {
-      items.push({
-        label,
-        value: value.value,
-        fieldType: entrySchema(entry).type === "packed_bool" ? "bool" : "uint",
-        format: "enum",
-      });
-      continue;
-    }
     const result = await processSingleField(
       {
         path: `~.${entry.name}`,
@@ -274,21 +344,7 @@ function dispatchValue(
   if (value.type === "int") {
     invalidDescriptor("A switch expression cannot be signed");
   }
-  rejectEnumLabel(value, path);
   return { value: mask ? applyMask(value, mask) : value, consumed: 0 };
-}
-
-/**
- * A `switch` or `operation` compares numbers. Given an `enum` label it would
- * fall to `$default`, which could show a delegatecall as a call.
- */
-function rejectEnumLabel(
-  value: ArgumentValue | BytesSliceValue,
-  path: string,
-): void {
-  if ("enumLabel" in value && value.enumLabel) {
-    invalidDescriptor(`'${path}' reads an enum label`);
-  }
 }
 
 export function matchCase(
@@ -361,6 +417,7 @@ export async function renderSwitch(
         buffer,
         caseKey,
         engine.store,
+        true,
       );
     } catch {
       invalidForInput(`'${path}' does not decode as ${tupleKey}`);
@@ -370,7 +427,6 @@ export async function renderSwitch(
       ...ctx.scope,
       local: caseKey,
       tilde: caseKey,
-      bundle: undefined,
     });
     const items = await processFields(fields ?? [], inner);
     return [{ label: field.label, intent, fields: items }];
@@ -379,12 +435,9 @@ export async function renderSwitch(
   if (found.format === "customEncoding") {
     const engine = engineOf(ctx);
     const caseKey = `${requireKey(path, ctx)}~${engine.cases++}`;
-    const tree = decodeAt(
-      found.params as DescriptorLayoutNode,
-      requireBytes(path, ctx),
-      caseKey,
-      ctx,
-    );
+    const layout = found.params as DescriptorLayoutNode;
+    const tree = decodeAt(layout, requireBytes(path, ctx), caseKey, ctx);
+    requireShown(layout, "~", []);
     const items = await renderTree(tree, ctx);
     if (items.length === 0 || field.label === undefined) return items;
     return [{ label: field.label, fields: items }];
@@ -399,7 +452,6 @@ export async function renderSwitch(
         label: field.label ?? (found.label as string | undefined),
         format: found.format as DescriptorFieldFormat["format"],
         params: found.params as DescriptorFieldFormat["params"],
-        visible: field.visible,
       },
       childContext(ctx, ctx.scope, { synthetic: true, coerce: true }),
     );
@@ -433,7 +485,7 @@ export function resolveOperation(
   operation: DescriptorOperation,
   resolvePath: ResolvePath,
 ): string {
-  const known = ["CALL", "DELEGATECALL", "CREATE", "CREATE2", "CALLCODE"];
+  const known = ["CALL", "DELEGATECALL"];
   let result: string | undefined;
   if (typeof operation === "string") {
     result = operation;
@@ -442,7 +494,6 @@ export function resolveOperation(
     if (!value) {
       invalidDescriptor(`No value for operation '${operation.expression}'`);
     }
-    rejectEnumLabel(value, operation.expression);
     result = selectCase(operation.cases, value);
     if (result === undefined) {
       invalidForInput("The operation value matches no case");
@@ -458,7 +509,8 @@ function rawArgument(path: string, ctx: FieldContext): unknown {
   const value = ctx.resolvePath(path);
   if (!value) {
     const length = ctx.getArrayLength(path);
-    if (length === 0 && !engineOf(ctx).store.arrayLengths.has(path)) {
+    const { arrayLengths } = engineOf(ctx).store;
+    if (length === 0 && !arrayLengths.has(requireKey(path, ctx))) {
       invalidForInput(`Path '${path}' does not exist`);
     }
     return Array.from({ length }, (_, i) => rawArgument(`${path}.[${i}]`, ctx));
@@ -481,14 +533,27 @@ export async function renderInteraction(
   field: DescriptorFieldFormat,
   ctx: FieldContext,
 ): Promise<Item[]> {
-  const spec: DescriptorInteraction =
-    field.interaction ?? invalidDescriptor("Missing interaction");
+  const written = field.interaction ?? invalidDescriptor("Missing interaction");
+  const { signature, args: argSpecs, ...callParams } = written;
   if (field.format !== undefined) {
     invalidDescriptor("A field with interaction cannot have format");
   }
-  if (!spec.signature || !spec.args) {
+  if (!signature || !argSpecs) {
     invalidDescriptor("interaction needs signature and args");
   }
+  const resolved = resolveParamMapReferences(
+    { params: callParams as DescriptorFieldFormatParams, label: field.label },
+    ctx.resolvePath,
+    ctx.metadata,
+  );
+  if ("warning" in resolved) throwWarnings([resolved.warning]);
+  // Every map reference is now a constant.
+  const spec = resolved.params as {
+    [K in keyof typeof callParams]: Exclude<
+      (typeof callParams)[K],
+      DescriptorMapReference
+    >;
+  };
   for (const [a, b] of [
     [spec.amount, spec.amountPath],
     [spec.spender, spec.spenderPath],
@@ -503,34 +568,42 @@ export async function renderInteraction(
     (spec.calleePath
       ? toAddress(requireValue(spec.calleePath, ctx))
       : invalidDescriptor("interaction needs callee or calleePath"));
-  const args = spec.args.map((arg) =>
+  const args = argSpecs.map((arg) =>
     arg.path !== undefined ? rawArgument(arg.path, ctx) : arg.value,
   );
-  const data = encodeCall(spec.signature, args);
+  const data = encodeCall(signature, args);
   if (data === undefined) {
-    invalidDescriptor(`Cannot encode '${spec.signature}' from args`);
+    invalidDescriptor(`Cannot encode '${signature}' from args`);
   }
 
-  const amount = spec.amountPath
-    ? requireValue(spec.amountPath, ctx)
-    : undefined;
-  if (amount && amount.type !== "uint") {
+  const atPath =
+    spec.amountPath === undefined
+      ? undefined
+      : requireValue(spec.amountPath, ctx);
+  const amount = atPath
+    ? atPath.type === "uint" && atPath.value
+    : parseAmount(spec.amount ?? 0);
+  if (typeof amount !== "bigint") {
     invalidDescriptor("interaction amount must be an unsigned integer");
   }
-  const self = toAddress(requireValue("@.to", ctx));
-  const tx: Transaction = {
-    chainId: ctx.chainId ?? invalidForInput("Missing chain id"),
-    to: callee,
-    data,
-    value: amount?.value ?? BigInt(spec.amount ?? 0),
-    from: spec.spenderPath
-      ? toAddress(requireValue(spec.spenderPath, ctx))
-      : (spec.spender ?? self),
-  };
-  const operation = resolveOperation(spec.operation ?? "CALL", ctx.resolvePath);
-  const display = ctx.formatEmbeddedCalldata
-    ? await ctx.formatEmbeddedCalldata(tx)
-    : {};
+  if (spec.spender !== undefined && !isAddressString(String(spec.spender))) {
+    invalidDescriptor("interaction spender must be an address");
+  }
+  const { embedded, warning } = await formatNestedCall(
+    {
+      chainId: ctx.chainId ?? invalidForInput("Missing chain id"),
+      callee,
+      data,
+      operation: resolveOperation(spec.operation ?? "CALL", ctx.resolvePath),
+      amount,
+      spender:
+        spec.spenderPath === undefined
+          ? spec.spender
+          : toAddress(requireValue(spec.spenderPath, ctx)),
+    },
+    ctx.resolvePath,
+    ctx.formatEmbeddedCalldata,
+  );
 
   return [
     {
@@ -538,7 +611,8 @@ export async function renderInteraction(
       value: data,
       fieldType: "bytes",
       format: "interaction",
-      embeddedCalldata: { display, callee, operation },
+      embeddedCalldata: embedded,
+      ...(warning && { warning }),
     },
   ];
 }
@@ -547,18 +621,6 @@ function toAddress(value: ArgumentValue | BytesSliceValue): string {
   const address = resolvedToAddress(value);
   if (!address) invalidForInput("Expected an address");
   return toChecksumAddress(address.bytes);
-}
-
-/** An entry's enum label as a value that paths can read. */
-function toValue(label: string): ArgumentValue {
-  if (/^0x([0-9a-fA-F]{2})*$/.test(label)) {
-    const bytes = new Uint8Array((label.length - 2) / 2);
-    bytes.forEach((_, i) => {
-      bytes[i] = parseInt(label.slice(2 + i * 2, 4 + i * 2), 16);
-    });
-    return { type: "bytes", bytes, enumLabel: true };
-  }
-  return { type: "string", value: label, enumLabel: true };
 }
 
 export type { DisplayFieldGroup };

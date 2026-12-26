@@ -40,16 +40,21 @@ import {
 import type { DecodedStore } from "./scope.js";
 import { resolveEffectiveSpec } from "./dispatch.js";
 import { FormatError } from "./errors.js";
+import { sameAddress } from "./nested.js";
 
 /**
  * Decodes calldata using a resolved descriptor and returns a human-readable
  * DisplayModel using the new design types.
+ *
+ * `codeAddress` is the contract whose code runs. It differs from `tx.to` only
+ * when another contract delegatecalls it.
  */
 export async function formatCalldata(
   tx: Transaction,
   descriptor: Descriptor,
   externalDataProvider?: ExternalDataProvider,
   formatEmbeddedCalldata?: FormatCalldata,
+  codeAddress: string = tx.to,
 ): Promise<DisplayModel> {
   const fallback = descriptor.display?.formats?.["$fallback"];
   let parsed = parseCalldataHex(tx.data);
@@ -66,13 +71,13 @@ export async function formatCalldata(
   }
   const { calldata, selector } = parsed;
 
-  if (!isCalldataDescriptorBoundTo(descriptor, tx.chainId, tx.to)) {
+  if (!isCalldataDescriptorBoundTo(descriptor, tx.chainId, codeAddress)) {
     return {
       rawCalldataFallback: rawPreviewFromCalldata(selector, calldata),
       warnings: [
         warn(
           "DEPLOYMENT_MISMATCH",
-          `Descriptor is not bound to chain ${tx.chainId} and address ${tx.to}`,
+          `Descriptor is not bound to chain ${tx.chainId} and address ${codeAddress}`,
         ),
       ],
     };
@@ -89,6 +94,21 @@ export async function formatCalldata(
       rawCalldataFallback: rawPreviewFromCalldata(selector, calldata),
       warnings: [
         warn("NO_FORMAT_MATCH", `No format match for selector ${selectorHex}`),
+      ],
+    };
+  }
+
+  const spec = (match?.spec ?? fallback) as DescriptorFormatSpec;
+  // A contract that delegatecalls itself runs on its own storage, as in a call.
+  const callType = sameAddress(codeAddress, tx.to) ? "CALL" : "DELEGATECALL";
+  if (!(spec.callTypes ?? ["CALL"]).includes(callType)) {
+    return {
+      rawCalldataFallback: rawPreviewFromCalldata(selector, calldata),
+      warnings: [
+        warn(
+          "CALL_TYPE_MISMATCH",
+          `The descriptor of ${codeAddress} does not describe a ${callType} of ${selectorHex}`,
+        ),
       ],
     };
   }
@@ -126,19 +146,16 @@ export async function formatCalldata(
 
   let format: DescriptorFormatSpec;
   try {
-    format = resolveEffectiveSpec(
-      (match?.spec ?? fallback) as DescriptorFormatSpec,
-      {
-        definitions: {},
-        resolvePath,
-        getArrayLength,
-        chainId: tx.chainId,
-        metadata: descriptor.metadata,
-        renderedValues: new Map(),
-        engine,
-        scope: {},
-      },
-    );
+    format = resolveEffectiveSpec(spec, {
+      definitions: {},
+      resolvePath,
+      getArrayLength,
+      chainId: tx.chainId,
+      metadata: descriptor.metadata,
+      renderedValues: new Map(),
+      engine,
+      scope: {},
+    });
   } catch (error) {
     if (!(error instanceof FormatError)) throw error;
     return {
@@ -498,18 +515,22 @@ function decodeArguments(
   decodeArgumentList(inputs, calldata.slice(4), undefined, store);
 }
 
-/** Decode an ABI-encoded parameter list into the store under `prefix`. */
+/**
+ * Decode an ABI-encoded parameter list into the store under `prefix`.
+ * With `strict` it throws wherever `abi.decode` of Solidity 0.9.0 reverts.
+ */
 export function decodeArgumentList(
   inputs: FunctionInput[],
   data: Uint8Array,
   prefix: string | undefined,
   store: DecodedStore,
+  strict = false,
 ): void {
   const headSize = inputs.reduce((sum, input) => {
     return sum + (isDynamicInput(input) ? 32 : staticHeadSize(input));
   }, 0);
   requireLength(data, headSize);
-  decodeComponents(inputs, data, 0, prefix, store);
+  decodeComponents(inputs, data, 0, prefix, store, strict);
 }
 
 /** Missing bytes must not be read as zeros and shown to the user. */
@@ -532,6 +553,7 @@ function decodeComponents(
   baseOffset: number,
   prefix: string | undefined,
   decoded: DecodedStore,
+  strict: boolean,
 ): void {
   let headCursor = baseOffset;
 
@@ -540,10 +562,10 @@ function decodeComponents(
       const relOffset = Number(
         bytesToUnsignedBigInt(data.slice(headCursor, headCursor + 32)),
       );
-      decodeValue(input, data, baseOffset + relOffset, prefix, decoded);
+      decodeValue(input, data, baseOffset + relOffset, prefix, decoded, strict);
       headCursor += 32;
     } else {
-      decodeValue(input, data, headCursor, prefix, decoded);
+      decodeValue(input, data, headCursor, prefix, decoded, strict);
       headCursor += staticHeadSize(input);
     }
   }
@@ -560,6 +582,7 @@ function decodeValue(
   offset: number,
   prefix: string | undefined,
   decoded: DecodedStore,
+  strict: boolean,
 ): void {
   const name = argumentName(prefix, input);
 
@@ -608,7 +631,7 @@ function decodeValue(
         components: input.components,
       });
     }
-    decodeComponents(elemInputs, data, elementsStart, name, decoded);
+    decodeComponents(elemInputs, data, elementsStart, name, decoded, strict);
     return;
   }
 
@@ -618,13 +641,15 @@ function decodeValue(
     input.components &&
     input.components.length > 0
   ) {
-    decodeComponents(input.components, data, offset, name, decoded);
+    decodeComponents(input.components, data, offset, name, decoded, strict);
     return;
   }
 
   // Elementary type (address, uint*, int*, bool, bytesN)
   requireLength(data, offset + 32);
-  const value = decodeWord(input.type, data.slice(offset, offset + 32));
+  const word = data.slice(offset, offset + 32);
+  if (strict) requireCanonicalWord(input.type, word);
+  const value = decodeWord(input.type, word);
   if (name) decoded.values.set(name, value);
 }
 
@@ -637,6 +662,22 @@ function argumentName(
     return trimmed.length === 0 ? prefix : `${prefix}.${trimmed}`;
   }
   return trimmed.length === 0 ? undefined : trimmed;
+}
+
+/** Throw if the word is not the encoding of a value of this type. */
+function requireCanonicalWord(kind: string, word: Uint8Array): void {
+  const [, base, digits] = kind.match(/^([a-z]+)(\d*)$/) ?? [];
+  const size = Number(digits);
+  const unsigned = bytesToUnsignedBigInt(word);
+  let valid = true;
+  if (base === "address") valid = unsigned >> 160n === 0n;
+  else if (base === "bool") valid = unsigned <= 1n;
+  else if (base === "uint") valid = unsigned >> BigInt(size || 256) === 0n;
+  else if (base === "int") {
+    const signed = bytesToSignedBigInt(word);
+    valid = BigInt.asIntN(size || 256, signed) === signed;
+  } else if (base === "bytes") valid = word.slice(size).every((b) => b === 0);
+  if (!valid) throw new Error(`${bytesToHex(word)} is not a valid ${kind}`);
 }
 
 function decodeWord(kind: string, word: Uint8Array): ArgumentValue {

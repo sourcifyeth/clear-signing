@@ -196,7 +196,8 @@
             "label": "Call",
             "format": "calldata",
             "params": {
-              "calleePath": "@.to"
+              "calleePath": "@.to",
+              "operation": "DELEGATECALL"
             }
           }
         ]
@@ -206,14 +207,15 @@
         "fields": [
           {
             "iteration": "bundled",
-            "label": "Step {$index}",
+            "label": "Step {index}",
             "fields": [
               {
                 "path": "calls.[].data",
                 "label": "Call",
                 "format": "calldata",
                 "params": {
-                  "calleePath": "@.to"
+                  "calleePath": "@.to",
+                  "operation": "DELEGATECALL"
                 }
               },
               {

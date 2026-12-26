@@ -6,14 +6,14 @@ fifteen contract families run over mainnet transactions.
 ## Spec problems found, and how each was settled
 
 1. **`format: enum` on an operation byte could hide a delegatecall**, because
-   `cases` then compared the label. A path `expression` of a `switch` or an
-   `operation` now MUST NOT read an entry or named field with `format: enum`.
+   `cases` then compared the label. A path to an entry now reads the decoded
+   value, whatever the `format` of the entry.
 2. **The MultiSend example showed neither `to`, `value` nor `operation`.** It
    now shows the first two and requires `operation` to be `0`.
 3. **A plain-`format` switch case could not reach a sibling value.** In such a
    case `~` now means what it means on the field that carries the `switch`.
-4. **`~` inside a bundle hid the case payload.** `~.name` now reads a named
-   field of the bundle; every other path resolves as outside the bundle.
+4. **`~` inside a bundle hid the case payload.** Named fields are gone, so a
+   path in a bundle now resolves as it does outside the bundle.
 5. **The bundle example iterates over `bytes`.** `.[]` and `.[i]` now apply to
    `bytes`, one byte per element.
 6. **A layout node as `switch.expression`:** the case now receives only the
@@ -26,13 +26,38 @@ fifteen contract families run over mainnet transactions.
 
 10. **A `switch` could not match a `string`.** `cases` keys were hex only. A key
     for a `string` value is now the string itself.
+11. **Bytes after the last member of a tuple case** were not mentioned. A tuple
+    case now decodes as `abi.decode` in Solidity 0.9.0, which ignores them. The
+    MetaSwap descriptor relies on that.
 
 ## Still open in the spec
 
-A `customEncoding` layout must consume its whole buffer. The text does not say
-whether the same holds for a tuple case, which is "decoded as standard ABI".
-This library ignores bytes after the last member, and the MetaSwap descriptor
-relies on that.
+In a nested `CALL`, `@.from` is the contract that is called now, unless the
+field sets `spender`. That is wrong when a descriptor skips a call and shows a
+later one:
+
+- DelegationManager asks the delegator's account to make the call. Our
+  descriptor shows only the call that the account makes, so `@.from` in it is
+  DelegationManager. With one delegation in the usual encoding, the account is
+  at `permissionContexts.[].[140:160]`. With more, its position varies.
+- Zodiac Roles asks a Safe to make the call. The calldata does not name the
+  Safe.
+
+The spec does not say that such a descriptor has to set `spender`, or what to do
+if it cannot name the caller.
+
+## Delegatecalls
+
+- An entry describes a delegatecall only if its `callTypes` says so. MultiSend
+  lists only `DELEGATECALL`, because it reverts on a normal call.
+  MultiSendCallOnly accepts both.
+- `UNDESCRIBED_DELEGATECALL` marks a delegatecall that no descriptor allows. The
+  wallet should reject signing. `HIDDEN_DELEGATECALL` marks one that the
+  descriptor hides; the row is shown anyway.
+- `multicall` and `sequence` delegatecall their own contract. That counts as a
+  `CALL`, but the field has to set `operation`.
+- The library does not detect proxies, so it cannot refuse a descriptor for a
+  delegatecall to one.
 
 ## MetaMask MetaSwap and MetaBridge
 
