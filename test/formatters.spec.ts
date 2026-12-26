@@ -1309,14 +1309,22 @@ describe("resolveEnumLabel", () => {
 
   it("resolves an enum label by key", () => {
     const field = { params: { $ref: "$.metadata.enums.orderType" } };
-    expect(resolveEnumLabel(field, "0", metadata)).toBe("Buy");
-    expect(resolveEnumLabel(field, "1", metadata)).toBe("Sell");
-    expect(resolveEnumLabel(field, "2", metadata)).toBe("Cancel");
+    expect(resolveEnumLabel(field, { type: "uint", value: 0n }, metadata)).toBe(
+      "Buy",
+    );
+    expect(resolveEnumLabel(field, { type: "uint", value: 1n }, metadata)).toBe(
+      "Sell",
+    );
+    expect(resolveEnumLabel(field, { type: "uint", value: 2n }, metadata)).toBe(
+      "Cancel",
+    );
   });
 
   it("returns undefined for missing key", () => {
     const field = { params: { $ref: "$.metadata.enums.orderType" } };
-    expect(resolveEnumLabel(field, "99", metadata)).toBeUndefined();
+    expect(
+      resolveEnumLabel(field, { type: "uint", value: 99n }, metadata),
+    ).toBeUndefined();
   });
 
   it("matches keys case-insensitively (e.g. bool 'true' → 'True')", () => {
@@ -1324,23 +1332,33 @@ describe("resolveEnumLabel", () => {
       enums: { rights: { True: "Grant all", False: "Deny all" } },
     };
     const field = { params: { $ref: "$.metadata.enums.rights" } };
-    expect(resolveEnumLabel(field, "true", meta)).toBe("Grant all");
-    expect(resolveEnumLabel(field, "false", meta)).toBe("Deny all");
+    expect(resolveEnumLabel(field, { type: "bool", value: true }, meta)).toBe(
+      "Grant all",
+    );
+    expect(resolveEnumLabel(field, { type: "bool", value: false }, meta)).toBe(
+      "Deny all",
+    );
   });
 
   it("returns undefined when no $ref param", () => {
-    expect(resolveEnumLabel({}, "0", metadata)).toBeUndefined();
+    expect(
+      resolveEnumLabel({}, { type: "uint", value: 0n }, metadata),
+    ).toBeUndefined();
   });
 
   it("returns undefined when metadata is undefined", () => {
     const field = { params: { $ref: "$.metadata.enums.orderType" } };
-    expect(resolveEnumLabel(field, "0", undefined)).toBeUndefined();
+    expect(
+      resolveEnumLabel(field, { type: "uint", value: 0n }, undefined),
+    ).toBeUndefined();
   });
 
   it("returns undefined when $ref points to non-object", () => {
     const field = { params: { $ref: "$.metadata.constants.foo" } };
     const meta: DescriptorMetadata = { constants: { foo: "bar" } };
-    expect(resolveEnumLabel(field, "0", meta)).toBeUndefined();
+    expect(
+      resolveEnumLabel(field, { type: "uint", value: 0n }, meta),
+    ).toBeUndefined();
   });
 });
 
@@ -1385,10 +1403,11 @@ describe("formatEnum", () => {
     expect(formatEnum(field, bool(false), meta).rendered).toBe("Deny all");
   });
 
-  it("returns type mismatch for non-uint/int/bool", () => {
-    const field = { params: { $ref: "$.metadata.enums.status" } };
-    const result = formatEnum(field, str("hello"), metadata);
-    expect(result.warning?.code).toBe("ARGUMENT_TYPE_MISMATCH");
+  it("matches a string only on the same characters", () => {
+    const field = { params: { $ref: "$.metadata.enums.names" } };
+    const names = { enums: { names: { hello: "Greeting" } } };
+    expect(formatEnum(field, str("hello"), names).rendered).toBe("Greeting");
+    expect(formatEnum(field, str("Hello"), names).warning).toBeDefined();
   });
 });
 
@@ -1564,6 +1583,7 @@ describe("calldata format", () => {
       chainId: 1,
       to: calleeAddr,
       data: "0xdeadbeef",
+      value: 0n,
     });
   });
 

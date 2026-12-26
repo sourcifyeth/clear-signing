@@ -1,0 +1,502 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "MetaSwap",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0x881d40237659c251811cec9c364ef91dc08d300c"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "MetaMask",
+    "contractName": "MetaSwap"
+  },
+  "display": {
+    "formats": {
+      "swap(string aggregatorId,address tokenFrom,uint256 amount,bytes data)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "aggregatorId",
+            "label": "Aggregator",
+            "format": "raw"
+          },
+          {
+            "path": "amount",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "tokenFrom",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "data",
+            "label": "Swap terms",
+            "switch": {
+              "expression": "aggregatorId",
+              "cases": {
+                "oneInchV6FeeDynamic": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "uniswapPermit212FeeDynamic": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0xV2": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "kyberSwapFeeDynamic": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "binanceFeeDynamic": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "mayanFeeDynamic": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "bitgetFeeDynamic": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "relayAdapterV3_2": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "relayNativeAdapterV3_2": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "pancakeSwapRouterFeeDynamic": {
+                  "(address tokenFrom,address tokenTo,uint256 amountFrom,uint256 minAmount,uint256 swapDataOffset,uint256 fee,address feeWallet,bool feeOnOutput)": {
+                    "intent": "Swap",
+                    "fields": [
+                      {
+                        "path": "~.minAmount",
+                        "label": "Receive at least",
+                        "format": "tokenAmount",
+                        "params": {
+                          "tokenPath": "~.tokenTo",
+                          "nativeCurrencyAddress": [
+                            "0x0000000000000000000000000000000000000000"
+                          ]
+                        }
+                      },
+                      {
+                        "path": "~.fee",
+                        "label": "Fee",
+                        "switch": {
+                          "expression": "~.feeOnOutput",
+                          "cases": {
+                            "0x00": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "#.tokenFrom",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "format": "tokenAmount",
+                              "params": {
+                                "tokenPath": "~.tokenTo",
+                                "nativeCurrencyAddress": [
+                                  "0x0000000000000000000000000000000000000000"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

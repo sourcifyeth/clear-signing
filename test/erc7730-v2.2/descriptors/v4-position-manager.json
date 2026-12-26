@@ -1,0 +1,829 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "v4 PositionManager",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "Uniswap",
+    "contractName": "v4 PositionManager"
+  },
+  "display": {
+    "formats": {
+      "modifyLiquidities(bytes unlockData,uint256 deadline)": {
+        "intent": "Manage liquidity",
+        "fields": [
+          {
+            "path": "unlockData",
+            "label": "Actions",
+            "switch": {
+              "expression": "unlockData.[31:32]",
+              "cases": {
+                "$default": {
+                  "(bytes actions,bytes[] params)": {
+                    "intent": "Uniswap v4",
+                    "fields": [
+                      {
+                        "path": "~.params.[]",
+                        "label": "Action",
+                        "switch": {
+                          "expression": "~.actions.[]",
+                          "cases": {
+                            "0x00": {
+                              "(uint256 tokenId,uint256 liquidity,uint128 amount0Max,uint128 amount1Max,bytes hookData)": {
+                                "intent": "Add liquidity",
+                                "fields": [
+                                  {
+                                    "path": "~.tokenId",
+                                    "label": "Position",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.liquidity",
+                                    "label": "Liquidity",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.amount0Max",
+                                    "label": "Maximum token 0",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.amount1Max",
+                                    "label": "Maximum token 1",
+                                    "format": "raw"
+                                  }
+                                ]
+                              }
+                            },
+                            "0x01": {
+                              "(uint256 tokenId,uint256 liquidity,uint128 amount0Min,uint128 amount1Min,bytes hookData)": {
+                                "intent": "Remove liquidity",
+                                "fields": [
+                                  {
+                                    "path": "~.tokenId",
+                                    "label": "Position",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.liquidity",
+                                    "label": "Liquidity",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.amount0Min",
+                                    "label": "Minimum token 0",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.amount1Min",
+                                    "label": "Minimum token 1",
+                                    "format": "raw"
+                                  }
+                                ]
+                              }
+                            },
+                            "0x02": {
+                              "((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) poolKey,int24 tickLower,int24 tickUpper,uint256 liquidity,uint128 amount0Max,uint128 amount1Max,address owner,bytes hookData)": {
+                                "intent": "Mint position",
+                                "fields": [
+                                  {
+                                    "path": "~.amount0Max",
+                                    "label": "Maximum token 0",
+                                    "format": "tokenAmount",
+                                    "params": {
+                                      "tokenPath": "~.poolKey.currency0",
+                                      "nativeCurrencyAddress": [
+                                        "0x0000000000000000000000000000000000000000"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "path": "~.amount1Max",
+                                    "label": "Maximum token 1",
+                                    "format": "tokenAmount",
+                                    "params": {
+                                      "tokenPath": "~.poolKey.currency1",
+                                      "nativeCurrencyAddress": [
+                                        "0x0000000000000000000000000000000000000000"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "path": "~.poolKey.currency0",
+                                    "label": "Token 0",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.poolKey.currency1",
+                                    "label": "Token 1",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.poolKey.hooks",
+                                    "label": "Pool hooks",
+                                    "format": "addressName",
+                                    "visible": {
+                                      "ifNotIn": [
+                                        "0x0000000000000000000000000000000000000000"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "path": "~.tickLower",
+                                    "label": "Lower tick",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.tickUpper",
+                                    "label": "Upper tick",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.liquidity",
+                                    "label": "Liquidity",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.owner",
+                                    "label": "Position owner",
+                                    "switch": {
+                                      "expression": "~.owner",
+                                      "cases": {
+                                        "0x02": {
+                                          "label": "Router (kept for a later step)"
+                                        },
+                                        "$default": {
+                                          "format": "addressName",
+                                          "params": {
+                                            "senderAddress": [
+                                              "0x0000000000000000000000000000000000000001"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "0x03": {
+                              "(uint256 tokenId,uint128 amount0Min,uint128 amount1Min,bytes hookData)": {
+                                "intent": "Burn position",
+                                "fields": [
+                                  {
+                                    "path": "~.tokenId",
+                                    "label": "Position",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.amount0Min",
+                                    "label": "Minimum token 0",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.amount1Min",
+                                    "label": "Minimum token 1",
+                                    "format": "raw"
+                                  }
+                                ]
+                              }
+                            },
+                            "0x04": {
+                              "(uint256 tokenId,uint128 amount0Max,uint128 amount1Max,bytes hookData)": {
+                                "intent": "Add liquidity from open credit",
+                                "fields": [
+                                  {
+                                    "path": "~.tokenId",
+                                    "label": "Position",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.amount0Max",
+                                    "label": "Maximum token 0",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.amount1Max",
+                                    "label": "Maximum token 1",
+                                    "format": "raw"
+                                  }
+                                ]
+                              }
+                            },
+                            "0x05": {
+                              "((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) poolKey,int24 tickLower,int24 tickUpper,uint128 amount0Max,uint128 amount1Max,address owner,bytes hookData)": {
+                                "intent": "Mint position from open credit",
+                                "fields": [
+                                  {
+                                    "path": "~.amount0Max",
+                                    "label": "Maximum token 0",
+                                    "format": "tokenAmount",
+                                    "params": {
+                                      "tokenPath": "~.poolKey.currency0",
+                                      "nativeCurrencyAddress": [
+                                        "0x0000000000000000000000000000000000000000"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "path": "~.amount1Max",
+                                    "label": "Maximum token 1",
+                                    "format": "tokenAmount",
+                                    "params": {
+                                      "tokenPath": "~.poolKey.currency1",
+                                      "nativeCurrencyAddress": [
+                                        "0x0000000000000000000000000000000000000000"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "path": "~.poolKey.currency0",
+                                    "label": "Token 0",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.poolKey.currency1",
+                                    "label": "Token 1",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.poolKey.hooks",
+                                    "label": "Pool hooks",
+                                    "format": "addressName",
+                                    "visible": {
+                                      "ifNotIn": [
+                                        "0x0000000000000000000000000000000000000000"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "path": "~.tickLower",
+                                    "label": "Lower tick",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.tickUpper",
+                                    "label": "Upper tick",
+                                    "format": "raw"
+                                  },
+                                  {
+                                    "path": "~.owner",
+                                    "label": "Position owner",
+                                    "switch": {
+                                      "expression": "~.owner",
+                                      "cases": {
+                                        "0x02": {
+                                          "label": "Router (kept for a later step)"
+                                        },
+                                        "$default": {
+                                          "format": "addressName",
+                                          "params": {
+                                            "senderAddress": [
+                                              "0x0000000000000000000000000000000000000001"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "0x0b": {
+                              "(address currency,uint256 amount,bool payerIsUser)": {
+                                "intent": "Pay into pool",
+                                "fields": [
+                                  {
+                                    "path": "~.amount",
+                                    "label": "Amount",
+                                    "switch": {
+                                      "expression": "~.amount",
+                                      "cases": {
+                                        "0x00": {
+                                          "label": "Entire open debt"
+                                        },
+                                        "0x8000000000000000000000000000000000000000000000000000000000000000": {
+                                          "label": "Router's entire balance"
+                                        },
+                                        "$default": {
+                                          "format": "tokenAmount",
+                                          "params": {
+                                            "tokenPath": "~.currency",
+                                            "nativeCurrencyAddress": [
+                                              "0x0000000000000000000000000000000000000000"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "path": "~.currency",
+                                    "label": "Token",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.payerIsUser",
+                                    "label": "Paid by you",
+                                    "format": "raw"
+                                  }
+                                ]
+                              }
+                            },
+                            "0x0e": {
+                              "(address currency,address recipient,uint256 amount)": {
+                                "intent": "Withdraw from pool",
+                                "fields": [
+                                  {
+                                    "path": "~.amount",
+                                    "label": "Amount",
+                                    "switch": {
+                                      "expression": "~.amount",
+                                      "cases": {
+                                        "0x00": {
+                                          "label": "Entire open credit"
+                                        },
+                                        "$default": {
+                                          "format": "tokenAmount",
+                                          "params": {
+                                            "tokenPath": "~.currency",
+                                            "nativeCurrencyAddress": [
+                                              "0x0000000000000000000000000000000000000000"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "path": "~.currency",
+                                    "label": "Token",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.recipient",
+                                    "label": "Recipient",
+                                    "switch": {
+                                      "expression": "~.recipient",
+                                      "cases": {
+                                        "0x02": {
+                                          "label": "Router (kept for a later step)"
+                                        },
+                                        "$default": {
+                                          "format": "addressName",
+                                          "params": {
+                                            "senderAddress": [
+                                              "0x0000000000000000000000000000000000000001"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "0x0d": {
+                              "(address currency0,address currency1)": {
+                                "intent": "Pay both tokens",
+                                "fields": [
+                                  {
+                                    "path": "~.currency0",
+                                    "label": "Token 0",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.currency1",
+                                    "label": "Token 1",
+                                    "format": "addressName"
+                                  }
+                                ]
+                              }
+                            },
+                            "0x11": {
+                              "(address currency0,address currency1,address recipient)": {
+                                "intent": "Withdraw both tokens",
+                                "fields": [
+                                  {
+                                    "path": "~.currency0",
+                                    "label": "Token 0",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.currency1",
+                                    "label": "Token 1",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.recipient",
+                                    "label": "Recipient",
+                                    "switch": {
+                                      "expression": "~.recipient",
+                                      "cases": {
+                                        "0x02": {
+                                          "label": "Router (kept for a later step)"
+                                        },
+                                        "$default": {
+                                          "format": "addressName",
+                                          "params": {
+                                            "senderAddress": [
+                                              "0x0000000000000000000000000000000000000001"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "0x12": {
+                              "(address currency)": {
+                                "intent": "Settle or withdraw the balance",
+                                "fields": [
+                                  {
+                                    "path": "~.currency",
+                                    "label": "Token",
+                                    "format": "addressName"
+                                  }
+                                ]
+                              }
+                            },
+                            "0x13": {
+                              "(address currency,uint256 amountMax)": {
+                                "intent": "Forfeit dust or withdraw",
+                                "fields": [
+                                  {
+                                    "path": "~.amountMax",
+                                    "label": "Forfeit at most",
+                                    "format": "tokenAmount",
+                                    "params": {
+                                      "tokenPath": "~.currency",
+                                      "nativeCurrencyAddress": [
+                                        "0x0000000000000000000000000000000000000000"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "0x14": {
+                              "(address currency,address to)": {
+                                "intent": "Sweep leftover balance",
+                                "fields": [
+                                  {
+                                    "path": "~.currency",
+                                    "label": "Token",
+                                    "format": "addressName"
+                                  },
+                                  {
+                                    "path": "~.to",
+                                    "label": "To",
+                                    "switch": {
+                                      "expression": "~.to",
+                                      "cases": {
+                                        "0x02": {
+                                          "label": "Router (kept for a later step)"
+                                        },
+                                        "$default": {
+                                          "format": "addressName",
+                                          "params": {
+                                            "senderAddress": [
+                                              "0x0000000000000000000000000000000000000001"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "0x15": {
+                              "(uint256 amount)": {
+                                "intent": "Wrap ETH",
+                                "fields": [
+                                  {
+                                    "path": "~.amount",
+                                    "label": "Amount",
+                                    "format": "amount"
+                                  }
+                                ]
+                              }
+                            },
+                            "0x16": {
+                              "(uint256 amount)": {
+                                "intent": "Unwrap WETH",
+                                "fields": [
+                                  {
+                                    "path": "~.amount",
+                                    "label": "Amount",
+                                    "format": "amount"
+                                  }
+                                ]
+                              }
+                            },
+                            "$default": "reject"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "path": "deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "multicall(bytes[] data)": {
+        "intent": "Multiple calls",
+        "fields": [
+          {
+            "path": "data.[]",
+            "label": "Call",
+            "format": "calldata",
+            "params": {
+              "calleePath": "@.to",
+              "operation": "DELEGATECALL"
+            }
+          }
+        ]
+      },
+      "initializePool((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) key,uint160 sqrtPriceX96)": {
+        "intent": "Create v4 pool",
+        "fields": [
+          {
+            "path": "key.currency0",
+            "label": "Token 0",
+            "format": "addressName"
+          },
+          {
+            "path": "key.currency1",
+            "label": "Token 1",
+            "format": "addressName"
+          },
+          {
+            "path": "key.hooks",
+            "label": "Pool hooks",
+            "format": "addressName",
+            "visible": {
+              "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+            }
+          },
+          {
+            "path": "sqrtPriceX96",
+            "label": "Initial price (sqrt X96)",
+            "format": "raw"
+          }
+        ]
+      },
+      "permitBatch(address owner,((address token,uint160 amount,uint48 expiration,uint48 nonce)[] details,address spender,uint256 sigDeadline) _permitBatch,bytes signature)": {
+        "intent": "Permit2 batch approval",
+        "fields": [
+          {
+            "path": "_permitBatch.details.[].amount",
+            "label": "Allowance",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "_permitBatch.details.[].token",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ],
+              "threshold": "0xffffffffffffffffffffffffffffffffffffffff"
+            }
+          },
+          {
+            "path": "_permitBatch.spender",
+            "label": "Spender",
+            "format": "addressName"
+          },
+          {
+            "path": "_permitBatch.details.[].expiration",
+            "label": "Approval expires",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "permit(address owner,((address token,uint160 amount,uint48 expiration,uint48 nonce) details,address spender,uint256 sigDeadline) permitSingle,bytes signature)": {
+        "intent": "Permit2 approval",
+        "fields": [
+          {
+            "path": "permitSingle.details.amount",
+            "label": "Allowance",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "permitSingle.details.token",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ],
+              "threshold": "0xffffffffffffffffffffffffffffffffffffffff"
+            }
+          },
+          {
+            "path": "permitSingle.spender",
+            "label": "Spender",
+            "format": "addressName"
+          }
+        ]
+      },
+      "permit(address spender,uint256 tokenId,uint256 deadline,uint256 nonce,bytes signature)": {
+        "intent": "Permit position",
+        "fields": [
+          {
+            "path": "spender",
+            "label": "Spender",
+            "format": "addressName"
+          },
+          {
+            "path": "tokenId",
+            "label": "Position",
+            "format": "raw"
+          },
+          {
+            "path": "deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "safeTransferFrom(address from,address to,uint256 id,bytes data)": {
+        "intent": "Transfer position",
+        "fields": [
+          {
+            "path": "id",
+            "label": "Position",
+            "format": "raw"
+          },
+          {
+            "path": "from",
+            "label": "From",
+            "format": "addressName"
+          },
+          {
+            "path": "to",
+            "label": "To",
+            "format": "addressName"
+          },
+          {
+            "path": "data",
+            "label": "Data for recipient",
+            "format": "raw",
+            "visible": {
+              "ifNotIn": ["0x"]
+            }
+          }
+        ]
+      },
+      "permitForAll(address owner,address operator,bool approved,uint256 deadline,uint256 nonce,bytes signature)": {
+        "intent": "Approve all positions",
+        "fields": [
+          {
+            "path": "operator",
+            "label": "Operator",
+            "format": "addressName"
+          },
+          {
+            "path": "approved",
+            "label": "Allowed",
+            "format": "raw"
+          },
+          {
+            "path": "deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "revokeNonce(uint256 nonce)": {
+        "intent": "Revoke a permit nonce",
+        "fields": [
+          {
+            "path": "nonce",
+            "label": "Nonce",
+            "format": "raw"
+          }
+        ]
+      },
+      "subscribe(uint256 tokenId,address newSubscriber,bytes data)": {
+        "intent": "Subscribe position",
+        "fields": [
+          {
+            "path": "tokenId",
+            "label": "Position",
+            "format": "raw"
+          },
+          {
+            "path": "newSubscriber",
+            "label": "Subscriber",
+            "format": "addressName"
+          }
+        ]
+      },
+      "unsubscribe(uint256 tokenId)": {
+        "intent": "Unsubscribe position",
+        "fields": [
+          {
+            "path": "tokenId",
+            "label": "Position",
+            "format": "raw"
+          }
+        ]
+      },
+      "approve(address spender,uint256 id)": {
+        "intent": "Approve position",
+        "fields": [
+          {
+            "path": "spender",
+            "label": "Spender",
+            "format": "addressName"
+          },
+          {
+            "path": "id",
+            "label": "Position",
+            "format": "raw"
+          }
+        ]
+      },
+      "setApprovalForAll(address operator,bool approved)": {
+        "intent": "Approve all positions",
+        "fields": [
+          {
+            "path": "operator",
+            "label": "Operator",
+            "format": "addressName"
+          },
+          {
+            "path": "approved",
+            "label": "Allowed",
+            "format": "raw"
+          }
+        ]
+      },
+      "safeTransferFrom(address from,address to,uint256 id)": {
+        "intent": "Transfer position",
+        "fields": [
+          {
+            "path": "id",
+            "label": "Position",
+            "format": "raw"
+          },
+          {
+            "path": "from",
+            "label": "From",
+            "format": "addressName"
+          },
+          {
+            "path": "to",
+            "label": "To",
+            "format": "addressName"
+          }
+        ]
+      },
+      "transferFrom(address from,address to,uint256 id)": {
+        "intent": "Transfer position",
+        "fields": [
+          {
+            "path": "id",
+            "label": "Position",
+            "format": "raw"
+          },
+          {
+            "path": "from",
+            "label": "From",
+            "format": "addressName"
+          },
+          {
+            "path": "to",
+            "label": "To",
+            "format": "addressName"
+          }
+        ]
+      }
+    }
+  }
+}

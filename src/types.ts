@@ -75,6 +75,11 @@ export type WarningCode =
   | "NO_FORMAT_MATCH"
   | "CALLDATA_DECODE_ERROR"
   | "MUSTMATCH_VIOLATION"
+  | "INVALID_FOR_INPUT" // the descriptor cannot decode this input
+  | "REJECTED_BY_DESCRIPTOR" // a `switch` refuses to display the value
+  | "CALL_TYPE_MISMATCH" // the entry does not describe this EVM operation
+  | "UNDESCRIBED_DELEGATECALL" // no descriptor allows it: reject signing
+  | "HIDDEN_DELEGATECALL" // the descriptor hides a delegatecall
   | "UNSUPPORTED_NESTED_FIELD_GROUP"
   | "DEFINITIONS_RESOLUTION_ERROR"
   | "INVALID_DESCRIPTOR"
@@ -134,6 +139,11 @@ export interface EmbeddedCalldata {
    * container's chain ID.
    */
   chainId?: number;
+  /**
+   * The EVM operation of the call, present when the descriptor declares one
+   * (or for `interaction`, always). Wallets must surface DELEGATECALL.
+   */
+  operation?: string;
 }
 
 /**
@@ -221,7 +231,9 @@ export interface DisplayField {
  */
 export interface DisplayFieldGroup {
   label?: string;
-  fields: DisplayField[];
+  /** Intent of the matched `switch` case. */
+  intent?: string;
+  fields: (DisplayField | DisplayFieldGroup)[];
   warning?: Warning;
 }
 
@@ -306,7 +318,10 @@ export type BatchDisplayModel = Pick<
 };
 
 /** Closure for formatting embedded calldata (nested function calls). */
-export type FormatCalldata = (tx: Transaction) => Promise<DisplayModel>;
+export type FormatCalldata = (
+  tx: Transaction,
+  codeAddress?: string,
+) => Promise<DisplayModel>;
 
 /** Result of resolving an address name (ENS or local). */
 export interface AddressNameResult {
@@ -711,7 +726,58 @@ export type DescriptorFieldFormatType =
   | "addressName"
   | "tokenTicker"
   | "calldata"
-  | "interoperableAddressName";
+  | "interoperableAddressName"
+  | "customEncoding";
+
+/** A `customEncoding` layout node. */
+export type DescriptorLayoutNode =
+  | { type: "packed_uint" | "packed_int" | "packed_bool"; length: number }
+  | { type: "packed_address"; length: number }
+  | {
+      type: "packed_bytes";
+      length?: number;
+      lengthPath?: string;
+      toEnd?: boolean;
+    }
+  | { type: "object"; entries: DescriptorLayoutEntry[] }
+  | { type: "sequence"; element: DescriptorLayoutNode };
+
+/** An entry of an `object` layout node: a display field that declares `name`. */
+export interface DescriptorLayoutEntry {
+  name: string;
+  offset?: number;
+  schema?: DescriptorLayoutNode;
+  label?: string;
+  format?: DescriptorFieldFormatType;
+  params?: DescriptorFieldFormatParams;
+  visible?: DescriptorFieldFormat["visible"];
+}
+
+export interface DescriptorSwitch {
+  expression: string | { path: string; mask?: string } | DescriptorLayoutNode;
+  cases: Record<string, DescriptorSwitchCase>;
+}
+
+/** A value of `switch.cases`, or a tuple type keyed object. */
+export type DescriptorSwitchCase = "reject" | Record<string, unknown>;
+
+export interface DescriptorInteraction {
+  callee?: string | DescriptorMapReference;
+  calleePath?: string;
+  signature?: string;
+  args?: { path?: string; value?: unknown }[];
+  operation?: DescriptorOperation;
+  amount?: string | DescriptorMapReference;
+  amountPath?: string;
+  spender?: string | DescriptorMapReference;
+  spenderPath?: string;
+}
+
+export type DescriptorOperation =
+  string | { expression: string; cases: Record<string, string> };
+
+/** An EVM operation that a format entry can describe. */
+export type DescriptorCallType = "CALL" | "DELEGATECALL";
 
 export type DescriptorAddressType =
   "wallet" | "eoa" | "contract" | "token" | "collection";
@@ -736,6 +802,8 @@ export interface DescriptorFieldEncryption {
 export interface DescriptorMapReference {
   map: string;
   keyPath: string;
+  /** Applied to an unsigned integer before the lookup. */
+  mask?: string;
 }
 
 export interface DescriptorFieldFormatParams {
@@ -764,6 +832,10 @@ export interface DescriptorFieldFormatParams {
   types?: DescriptorAddressType[];
   sources?: DescriptorAddressSource[];
   senderAddress?: string | string[];
+  mask?: string;
+  operation?: DescriptorOperation;
+  /** `params` of `customEncoding` are a layout node. */
+  type?: string;
 }
 
 export interface DescriptorFieldFormat {
@@ -782,6 +854,8 @@ export interface DescriptorFieldFormat {
   separator?: string;
   encryption?: DescriptorFieldEncryption;
   $ref?: string;
+  switch?: DescriptorSwitch;
+  interaction?: DescriptorInteraction;
 }
 
 export interface DescriptorFieldGroup {
@@ -793,6 +867,9 @@ export interface DescriptorFieldGroup {
 
 export interface DescriptorFormatSpec {
   $id?: string;
+  /** Defaults to `["CALL"]`. */
+  callTypes?: DescriptorCallType[];
+  switch?: DescriptorSwitch;
   intent?: string | Record<string, string>;
   interpolatedIntent?: string;
   fields?: Array<DescriptorFieldFormat | DescriptorFieldGroup>;

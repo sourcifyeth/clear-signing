@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+import {
+  A,
+  B,
+  call,
+  codes,
+  CONTRACT,
+  descriptor,
+  formatWith,
+  packed,
+  rows,
+  uint,
+} from "./helpers.js";
+
+const callee = descriptor(A, {
+  "grant(address account,uint256 amount)": {
+    intent: "Grant",
+    fields: [
+      { path: "account", label: "Account", format: "addressName" },
+      { path: "amount", label: "Amount", format: "raw" },
+      { path: "@.from", label: "Caller", format: "addressName" },
+      { path: "@.value", label: "Value", format: "raw" },
+    ],
+  },
+});
+
+describe("operation on calldata", () => {
+  const SIG = "exec(address to,bytes data,uint8 operation)";
+  const d = descriptor(CONTRACT, {
+    [SIG]: {
+      intent: "Exec",
+      fields: [
+        {
+          path: "data",
+          label: "Call",
+          format: "calldata",
+          params: {
+            calleePath: "to",
+            operation: {
+              expression: "operation",
+              cases: { "0x01": "DELEGATECALL", $default: "CALL" },
+            },
+          },
+        },
+      ],
+    },
+  });
+  const data = call("grant(address account,uint256 amount)", {
+    account: B,
+    amount: 1n,
+  });
+
+  it.each([
+    [0, "CALL"],
+    [1, "DELEGATECALL"],
+  ])("maps %i to %s", async (operation, expected) => {
+    const model = await formatWith([d, callee], {
+      data: call(SIG, { to: A, data, operation }),
+      from: B,
+      value: 0n,
+    });
+    expect(rows(model)).toContain(`  <${expected}>`);
+  });
+});
+
+describe("interaction", () => {
+  const SIG = "send(address target,address account,uint256 amount,uint256 fee)";
+  const d = descriptor(CONTRACT, {
+    [SIG]: {
+      intent: "Send",
+      fields: [
+        {
+          label: "Reward",
+          interaction: {
+            calleePath: "target",
+            signature: "grant(address,uint256)",
+            args: [{ path: "account" }, { value: 9 }],
+            amountPath: "fee",
+          },
+        },
+      ],
+    },
+  });
+
+  it("builds the call from decoded values", async () => {
+    const model = await formatWith([d, callee], {
+      data: call(SIG, { target: A, account: B, amount: 1n, fee: 3n }),
+      from: B,
+    });
+    expect(model.warnings).toBeUndefined();
+    expect(rows(model).slice(1)).toEqual([
+      "  <CALL>",
+      "  <Grant>",
+      `  Account: ${B}`,
+      "  Amount: 9",
+      // Without spender, @.from is the contract that makes the call.
+      `  Caller: ${CONTRACT}`,
+      "  Value: 3",
+    ]);
+  });
+
+  const withParams = (params: Record<string, unknown>) => {
+    const interaction = {
+      callee: A,
+      signature: "grant(address,uint256)",
+      args: [{ path: "account" }, { value: 9 }],
+      ...params,
+    };
+    const format = { fields: [{ label: "Reward", interaction }] };
+    return formatWith([descriptor(CONTRACT, { [SIG]: format }), callee], {
+      data: call(SIG, { target: A, account: B, amount: 1n, fee: 3n }),
+    });
+  };
+
+  it.each([
+    [{ amount: "a lot" }, "INVALID_DESCRIPTOR"],
+    [{ amount: "" }, "INVALID_DESCRIPTOR"],
+    [{ amount: "-1" }, "INVALID_DESCRIPTOR"],
+    [{ amount: 1.5 }, "INVALID_DESCRIPTOR"],
+    [{ amountPath: "" }, "INVALID_FOR_INPUT"],
+    [{ amountPath: "missing" }, "INVALID_FOR_INPUT"],
+    [{ spender: "" }, "INVALID_DESCRIPTOR"],
+    [{ spender: "0x1234" }, "INVALID_DESCRIPTOR"],
+    [{ spender: 5 }, "INVALID_DESCRIPTOR"],
+    [{ spenderPath: "" }, "INVALID_FOR_INPUT"],
+    [{ spenderPath: "missing" }, "INVALID_FOR_INPUT"],
+  ])("is an error if %j does not resolve", async (params, code) => {
+    const model = await withParams(params);
+    expect(codes(model)).toEqual([code]);
+    expect(model.fields).toBeUndefined();
+  });
+
+  it.each([["5"], ["0x05"], [5]])("has the amount %j", async (amount) => {
+    const out = rows(await withParams({ amount, spender: B }));
+    expect(out).toContain("  Value: 5");
+    expect(out).toContain(`  Caller: ${B}`);
+  });
+
+  it("dispatches a whole call with a top-level switch", async () => {
+    const top = descriptor(CONTRACT, {
+      "do(uint8 kind,address who)": {
+        switch: {
+          expression: "kind",
+          cases: {
+            "0x00": {
+              intent: "Ping",
+              fields: [{ path: "who", label: "Who", format: "addressName" }],
+            },
+            "0x01": {
+              interaction: {
+                calleePath: "who",
+                signature: "grant(address,uint256)",
+                args: [{ path: "@.from" }, { value: 1 }],
+              },
+            },
+          },
+        },
+      },
+    });
+    const at = (kind: number) =>
+      formatWith([top, callee], {
+        data: call("do(uint8 kind,address who)", { kind, who: A }),
+        from: B,
+      });
+    expect(rows(await at(0))).toEqual([`Who: ${A}`]);
+    expect((await at(0)).intent).toBe("Ping");
+    expect(rows(await at(1)).join("\n")).toContain(`Account: ${B}`);
+    expect(codes(await at(2))).toEqual(["REJECTED_BY_DESCRIPTOR"]);
+  });
+});
+
+describe("$fallback", () => {
+  const d = descriptor(CONTRACT, {
+    $fallback: {
+      switch: {
+        expression: { path: "@.data.[0:1]" },
+        cases: {
+          "0x11": {
+            intent: "Do the thing",
+            fields: [
+              {
+                path: "@.data",
+                format: "customEncoding",
+                params: {
+                  type: "object",
+                  entries: [
+                    {
+                      name: "tag",
+                      visible: "never",
+                      schema: { type: "packed_uint", length: 1 },
+                    },
+                    {
+                      name: "amount",
+                      label: "Amount",
+                      schema: { type: "packed_uint", length: 1 },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          $default: "reject",
+        },
+      },
+    },
+  });
+
+  it("handles calldata that is shorter than a selector", async () => {
+    const model = await formatWith([d], { data: packed("0x11", uint(5, 1)) });
+    expect(model.intent).toBe("Do the thing");
+    expect(rows(model)).toEqual(["Amount: 5"]);
+  });
+
+  it("applies the default case", async () => {
+    const model = await formatWith([d], { data: "0x2205" });
+    expect(codes(model)).toEqual(["REJECTED_BY_DESCRIPTOR"]);
+  });
+
+  it("yields to a matching selector", async () => {
+    const both = descriptor(CONTRACT, {
+      ...d.display?.formats,
+      "ping()": { intent: "Ping", fields: [] },
+    });
+    const model = await formatWith([both], { data: call("ping()", {}) });
+    expect(model.intent).toBe("Ping");
+  });
+});
+
+describe("operation over an entry shown as an enum", () => {
+  const SIG = "run(bytes packed)";
+  const uintEntry = (name: string, length: number) => ({
+    name,
+    schema: { type: "packed_uint", length },
+  });
+  const d = descriptor(
+    CONTRACT,
+    {
+      [SIG]: {
+        intent: "Run",
+        fields: [
+          {
+            path: "packed",
+            format: "customEncoding",
+            params: {
+              type: "object",
+              entries: [
+                {
+                  ...uintEntry("operation", 1),
+                  label: "Operation",
+                  format: "enum",
+                  params: { $ref: "$.metadata.enums.operation" },
+                },
+                {
+                  name: "data",
+                  label: "Call",
+                  format: "calldata",
+                  schema: { type: "packed_bytes", toEnd: true },
+                  params: {
+                    calleePath: "@.to",
+                    operation: {
+                      expression: "~.operation",
+                      cases: { "0x01": "DELEGATECALL", $default: "CALL" },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    { enums: { operation: { "0": "Call", "1": "Delegate call" } } },
+  );
+
+  // The label is only for display. Matching it instead of the number would fall
+  // to $default and show a delegatecall as a plain call.
+  it("reads the number, not the label", async () => {
+    const model = await formatWith([d], {
+      data: call(SIG, { packed: packed(uint(1, 1), "0x12345678") }),
+    });
+    expect(rows(model)).toContain("Operation: Delegate call");
+    expect(rows(model)).toContain("  <DELEGATECALL>");
+  });
+});

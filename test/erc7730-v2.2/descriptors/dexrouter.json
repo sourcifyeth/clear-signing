@@ -1,0 +1,1110 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "DexRouter",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0x8feab81d36e7576107d5de0758c1b839be31b4f6"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "OKX",
+    "contractName": "DexRouter"
+  },
+  "display": {
+    "formats": {
+      "dagSwapTo(uint256 orderId,address receiver,(uint256 fromToken,address toToken,uint256 fromTokenAmount,uint256 minReturnAmount,uint256 deadLine) baseRequest,(address[] mixAdapters,address[] assetTo,uint256[] rawData,bytes[] extraData,uint256 fromToken)[] paths)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "baseRequest.fromTokenAmount",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "baseRequest.fromToken.[-20:]",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000",
+                "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"
+              ]
+            }
+          },
+          {
+            "path": "baseRequest.minReturnAmount",
+            "label": "Receive at least",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "baseRequest.toToken",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000",
+                "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"
+              ]
+            }
+          },
+          {
+            "path": "@.data.[-32:-26]",
+            "label": "Router fee",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x3ca20afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "0x22220afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x22220afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "0x88880afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x88880afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "$default": {
+                  "label": "No fee found. Up to 3% may still be charged"
+                }
+              }
+            }
+          },
+          {
+            "path": "@.data.[-26:-20]",
+            "label": "Fee rate",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x3ca20afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "$default": {
+                  "label": "Unknown"
+                }
+              }
+            }
+          },
+          {
+            "path": "@.data.[-90:-84]",
+            "label": "Second fee",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "label": "None"
+                },
+                "0x3ca20afc2bbb": {
+                  "label": "None"
+                },
+                "0x22220afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Second fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Second fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2aaa": {
+                  "label": "Three or more, up to 3% in total",
+                  "intent": "warning"
+                },
+                "0x88880afc2bbb": {
+                  "label": "Three or more, up to 3% in total",
+                  "intent": "warning"
+                },
+                "$default": {
+                  "label": "Unknown"
+                }
+              }
+            }
+          },
+          {
+            "path": "baseRequest.deadLine",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          },
+          {
+            "path": "receiver",
+            "label": "Recipient",
+            "format": "addressName",
+            "visible": {
+              "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+            }
+          }
+        ]
+      },
+      "dagSwapByOrderId(uint256 orderId,(uint256 fromToken,address toToken,uint256 fromTokenAmount,uint256 minReturnAmount,uint256 deadLine) baseRequest,(address[] mixAdapters,address[] assetTo,uint256[] rawData,bytes[] extraData,uint256 fromToken)[] paths)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "baseRequest.fromTokenAmount",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "baseRequest.fromToken.[-20:]",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000",
+                "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"
+              ]
+            }
+          },
+          {
+            "path": "baseRequest.minReturnAmount",
+            "label": "Receive at least",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "baseRequest.toToken",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000",
+                "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"
+              ]
+            }
+          },
+          {
+            "path": "@.data.[-32:-26]",
+            "label": "Router fee",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x3ca20afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "0x22220afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x22220afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "0x88880afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x88880afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "$default": {
+                  "label": "No fee found. Up to 3% may still be charged"
+                }
+              }
+            }
+          },
+          {
+            "path": "@.data.[-26:-20]",
+            "label": "Fee rate",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x3ca20afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "$default": {
+                  "label": "Unknown"
+                }
+              }
+            }
+          },
+          {
+            "path": "@.data.[-90:-84]",
+            "label": "Second fee",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "label": "None"
+                },
+                "0x3ca20afc2bbb": {
+                  "label": "None"
+                },
+                "0x22220afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Second fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Second fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2aaa": {
+                  "label": "Three or more, up to 3% in total",
+                  "intent": "warning"
+                },
+                "0x88880afc2bbb": {
+                  "label": "Three or more, up to 3% in total",
+                  "intent": "warning"
+                },
+                "$default": {
+                  "label": "Unknown"
+                }
+              }
+            }
+          },
+          {
+            "path": "baseRequest.deadLine",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "unxswapTo(uint256 srcToken,uint256 amount,uint256 minReturn,address receiver,bytes32[] pools)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "amount",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "srcToken.[-20:]",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000",
+                "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"
+              ]
+            }
+          },
+          {
+            "path": "minReturn",
+            "label": "Receive at least (raw units)",
+            "format": "raw"
+          },
+          {
+            "path": "pools.[-1].[-20:]",
+            "label": "Last pool",
+            "format": "addressName"
+          },
+          {
+            "path": "@.data.[-32:-26]",
+            "label": "Router fee",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x3ca20afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "0x22220afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x22220afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "0x88880afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x88880afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "$default": {
+                  "label": "No fee found. Up to 3% may still be charged"
+                }
+              }
+            }
+          },
+          {
+            "path": "@.data.[-26:-20]",
+            "label": "Fee rate",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x3ca20afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "$default": {
+                  "label": "Unknown"
+                }
+              }
+            }
+          },
+          {
+            "path": "@.data.[-90:-84]",
+            "label": "Second fee",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "label": "None"
+                },
+                "0x3ca20afc2bbb": {
+                  "label": "None"
+                },
+                "0x22220afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Second fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Second fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2aaa": {
+                  "label": "Three or more, up to 3% in total",
+                  "intent": "warning"
+                },
+                "0x88880afc2bbb": {
+                  "label": "Three or more, up to 3% in total",
+                  "intent": "warning"
+                },
+                "$default": {
+                  "label": "Unknown"
+                }
+              }
+            }
+          },
+          {
+            "path": "receiver",
+            "label": "Recipient",
+            "format": "addressName",
+            "visible": {
+              "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+            }
+          }
+        ]
+      },
+      "unxswapByOrderId(uint256 srcToken,uint256 amount,uint256 minReturn,bytes32[] pools)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "amount",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "srcToken.[-20:]",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000",
+                "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"
+              ]
+            }
+          },
+          {
+            "path": "minReturn",
+            "label": "Receive at least (raw units)",
+            "format": "raw"
+          },
+          {
+            "path": "pools.[-1].[-20:]",
+            "label": "Last pool",
+            "format": "addressName"
+          },
+          {
+            "path": "@.data.[-32:-26]",
+            "label": "Router fee",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x3ca20afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "0x22220afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x22220afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "0x88880afc2aaa": {
+                  "label": "Charged on top of the amount sent"
+                },
+                "0x88880afc2bbb": {
+                  "label": "Taken from the amount received"
+                },
+                "$default": {
+                  "label": "No fee found. Up to 3% may still be charged"
+                }
+              }
+            }
+          },
+          {
+            "path": "@.data.[-26:-20]",
+            "label": "Fee rate",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x3ca20afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "$default": {
+                  "label": "Unknown"
+                }
+              }
+            }
+          },
+          {
+            "path": "@.data.[-90:-84]",
+            "label": "Second fee",
+            "switch": {
+              "expression": "@.data.[-32:-26]",
+              "cases": {
+                "0x3ca20afc2aaa": {
+                  "label": "None"
+                },
+                "0x3ca20afc2bbb": {
+                  "label": "None"
+                },
+                "0x22220afc2aaa": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Second fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x22220afc2bbb": {
+                  "format": "customEncoding",
+                  "params": {
+                    "type": "object",
+                    "entries": [
+                      {
+                        "name": "rate",
+                        "label": "Second fee rate",
+                        "format": "unit",
+                        "params": {
+                          "base": "%",
+                          "decimals": 7
+                        },
+                        "schema": {
+                          "type": "packed_uint",
+                          "length": 6
+                        }
+                      }
+                    ]
+                  }
+                },
+                "0x88880afc2aaa": {
+                  "label": "Three or more, up to 3% in total",
+                  "intent": "warning"
+                },
+                "0x88880afc2bbb": {
+                  "label": "Three or more, up to 3% in total",
+                  "intent": "warning"
+                },
+                "$default": {
+                  "label": "Unknown"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

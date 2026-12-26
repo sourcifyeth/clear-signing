@@ -1,0 +1,154 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "Safe",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552"
+        },
+        {
+          "chainId": 1,
+          "address": "0x3E5c63644E683549055b9Be8653de26E0B4CD36E"
+        },
+        {
+          "chainId": 1,
+          "address": "0xfb1bffC9d739B8D520DaF37dF666da4C687191EA"
+        },
+        {
+          "chainId": 1,
+          "address": "0x41675C099F32341bf84BFc5382aF534df5C7461a"
+        },
+        {
+          "chainId": 1,
+          "address": "0x29fcB43b46531BcA003ddC8FCB67FFE91900C762"
+        },
+        {
+          "chainId": 1,
+          "address": "0xFf51A5898e281Db6DfC7855790607438dF2ca44b"
+        },
+        {
+          "chainId": 1,
+          "address": "0xEdd160fEBBD92E350D4D398fb636302fccd67C7e"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "Safe",
+    "contractName": "Safe",
+    "enums": {
+      "operation": {
+        "0": "Call",
+        "1": "Delegate call"
+      }
+    }
+  },
+  "display": {
+    "formats": {
+      "execTransaction(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,bytes signatures)": {
+        "intent": "Execute Safe transaction",
+        "fields": [
+          {
+            "path": "operation",
+            "label": "Operation",
+            "format": "enum",
+            "params": {
+              "$ref": "$.metadata.enums.operation"
+            }
+          },
+          {
+            "path": "to",
+            "label": "To",
+            "format": "addressName"
+          },
+          {
+            "path": "value",
+            "label": "Value",
+            "format": "amount"
+          },
+          {
+            "path": "data",
+            "label": "Transaction",
+            "format": "calldata",
+            "params": {
+              "calleePath": "to",
+              "amountPath": "value",
+              "operation": {
+                "expression": "operation",
+                "cases": {
+                  "0x00": "CALL",
+                  "0x01": "DELEGATECALL"
+                }
+              }
+            }
+          },
+          {
+            "path": "gasPrice",
+            "label": "Refund gas price",
+            "format": "raw",
+            "visible": {
+              "ifNotIn": [0]
+            }
+          },
+          {
+            "path": "gasToken",
+            "label": "Refund token",
+            "format": "addressName",
+            "visible": {
+              "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+            }
+          },
+          {
+            "path": "refundReceiver",
+            "label": "Refund to",
+            "format": "addressName",
+            "visible": {
+              "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+            }
+          }
+        ]
+      },
+      "execTransactionFromModule(address to,uint256 value,bytes data,uint8 operation)": {
+        "intent": "Execute from a module",
+        "fields": [
+          {
+            "path": "operation",
+            "label": "Operation",
+            "format": "enum",
+            "params": {
+              "$ref": "$.metadata.enums.operation"
+            }
+          },
+          {
+            "path": "to",
+            "label": "To",
+            "format": "addressName"
+          },
+          {
+            "path": "value",
+            "label": "Value",
+            "format": "amount"
+          },
+          {
+            "path": "data",
+            "label": "Transaction",
+            "format": "calldata",
+            "params": {
+              "calleePath": "to",
+              "amountPath": "value",
+              "operation": {
+                "expression": "operation",
+                "cases": {
+                  "0x00": "CALL",
+                  "0x01": "DELEGATECALL"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

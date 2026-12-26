@@ -259,7 +259,7 @@ describe("buildInputFields", () => {
           },
           {
             path: "items.[]",
-            fields: [{ path: "#.amount", label: "Amount", format: "raw" }],
+            fields: [{ path: "amount", label: "Amount", format: "raw" }],
           },
           {
             path: "hops",
@@ -454,7 +454,7 @@ describe("buildInputFields", () => {
       path: "amount",
       format: "tokenAmount" as const,
       params: {
-        tokenPath: "#.token",
+        tokenPath: "token",
         chainIdPath: "@.chainId",
         token: { map: "$.metadata.maps.tokens", keyPath: "token" },
         message: "token",
@@ -522,8 +522,48 @@ describe("buildInputFields", () => {
       ],
     });
     // The descriptor is not changed.
-    expect(fieldSpec.params.tokenPath).toBe("#.token");
+    expect(fieldSpec.params.tokenPath).toBe("token");
     expect(fieldSpec.params.token.keyPath).toBe("token");
+  });
+
+  it("reads a `#.` path in a group from the top level", () => {
+    const result = fieldsOf(
+      {
+        fields: [
+          {
+            path: "orders.[]",
+            fields: [
+              {
+                path: "amount",
+                format: "tokenAmount",
+                params: { tokenPath: "#.token" },
+              },
+              { path: "#.token", format: "raw" },
+            ],
+          },
+        ],
+      },
+      "fill((address token,uint256 amount)[] orders,address token)",
+    );
+
+    expect(result).toEqual({
+      fields: [
+        {
+          path: "orders.[]",
+          fields: [
+            {
+              label: "amount",
+              path: "orders.[].amount",
+              type: "uint256",
+              format: "tokenAmount",
+              params: { tokenPath: "token" },
+            },
+            { label: "token", path: "token", type: "address", format: "raw" },
+          ],
+        },
+        { label: "token", path: "orders.[].token", type: "address" },
+      ],
+    });
   });
 
   it("resolves every $.metadata value in the params", () => {

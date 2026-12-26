@@ -1,0 +1,106 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "DelegationManager",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "MetaMask",
+    "contractName": "DelegationManager"
+  },
+  "display": {
+    "formats": {
+      "redeemDelegations(bytes[] permissionContexts,bytes32[] modes,bytes[] executionCallDatas)": {
+        "intent": "Redeem delegated permissions",
+        "fields": [
+          {
+            "iteration": "bundled",
+            "label": "Execution {index}",
+            "fields": [
+              {
+                "path": "permissionContexts.[]",
+                "label": "Authority",
+                "switch": {
+                  "expression": "permissionContexts.[].[0:64]",
+                  "cases": {
+                    "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000": {
+                      "((address delegate,address delegator,bytes32 authority,(address enforcer,bytes terms,bytes args)[] caveats,uint256 salt,bytes signature)[] chain)": {
+                        "intent": "Your own account",
+                        "fields": [
+                          {
+                            "label": "Account",
+                            "interaction": {
+                              "calleePath": "@.from",
+                              "signature": "executeFromExecutor(bytes32,bytes)",
+                              "args": [
+                                {
+                                  "path": "#.modes.[]"
+                                },
+                                {
+                                  "path": "#.executionCallDatas.[]"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "$default": {
+                      "((address delegate,address delegator,bytes32 authority,(address enforcer,bytes terms,bytes args)[] caveats,uint256 salt,bytes signature)[] chain)": {
+                        "intent": "Delegation chain",
+                        "fields": [
+                          {
+                            "label": "Account",
+                            "interaction": {
+                              "calleePath": "~.chain.[-1].delegator",
+                              "signature": "executeFromExecutor(bytes32,bytes)",
+                              "args": [
+                                {
+                                  "path": "#.modes.[]"
+                                },
+                                {
+                                  "path": "#.executionCallDatas.[]"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.chain.[]",
+                            "fields": [
+                              {
+                                "path": "delegator",
+                                "label": "Granted by",
+                                "format": "addressName"
+                              },
+                              {
+                                "path": "delegate",
+                                "label": "Granted to",
+                                "format": "addressName"
+                              }
+                            ]
+                          },
+                          {
+                            "path": "~.chain.[].caveats.[].enforcer",
+                            "label": "Restriction",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

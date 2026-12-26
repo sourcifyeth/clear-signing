@@ -1,0 +1,391 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "MetricOmmSimpleRouter",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0x02201e6f13c41506c7bb635d7543f98826229ab7"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "Metric",
+    "contractName": "MetricOmmSimpleRouter",
+    "enums": {
+      "onSuccess": {
+        "0": "Continue",
+        "1": "Stop"
+      },
+      "onFailure": {
+        "0": "Continue",
+        "1": "Stop",
+        "2": "Revert all"
+      }
+    }
+  },
+  "display": {
+    "formats": {
+      "exactInputSingle((address pool,address tokenIn,address tokenOut,bool zeroForOne,uint128 amountIn,uint128 amountOutMinimum,address recipient,uint256 deadline,uint128 priceLimitX64,bytes extensionData) params)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "params.amountIn",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokenIn",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.amountOutMinimum",
+            "label": "Receive at least",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokenOut",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.recipient",
+            "label": "Recipient",
+            "format": "addressName"
+          },
+          {
+            "path": "params.deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "exactInput((address[] tokens,address[] pools,bytes[] extensionDatas,uint256 zeroForOneBitMap,uint128 amountIn,uint128 amountOutMinimum,address recipient,uint256 deadline) params)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "params.amountIn",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokens.[0]",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.amountOutMinimum",
+            "label": "Receive at least",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokens.[-1]",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.recipient",
+            "label": "Recipient",
+            "format": "addressName"
+          },
+          {
+            "path": "params.deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "exactOutputSingle((address pool,address tokenIn,address tokenOut,bool zeroForOne,uint128 amountOut,uint128 amountInMaximum,address recipient,uint256 deadline,uint128 priceLimitX64,bytes extensionData) params)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "params.amountInMaximum",
+            "label": "Send at most",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokenIn",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.amountOut",
+            "label": "Receive",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokenOut",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.recipient",
+            "label": "Recipient",
+            "format": "addressName"
+          },
+          {
+            "path": "params.deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "exactOutput((address[] tokens,address[] pools,bytes[] extensionDatas,uint256 zeroForOneBitMap,uint128 amountOut,uint128 amountInMaximum,address recipient,uint256 deadline) params)": {
+        "intent": "Swap",
+        "fields": [
+          {
+            "path": "params.amountInMaximum",
+            "label": "Send at most",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokens.[0]",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.amountOut",
+            "label": "Receive",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokens.[-1]",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.recipient",
+            "label": "Recipient",
+            "format": "addressName"
+          },
+          {
+            "path": "params.deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "multicall(bytes[] data)": {
+        "intent": "Multiple calls",
+        "fields": [
+          {
+            "path": "data.[]",
+            "label": "Call",
+            "format": "calldata",
+            "params": {
+              "calleePath": "@.to",
+              "operation": "DELEGATECALL"
+            }
+          }
+        ]
+      },
+      "sequence((bytes data,uint8 onSuccess,uint8 onFailure)[] calls)": {
+        "intent": "Sequence of calls",
+        "fields": [
+          {
+            "iteration": "bundled",
+            "label": "Step {index}",
+            "fields": [
+              {
+                "path": "calls.[].data",
+                "label": "Call",
+                "format": "calldata",
+                "params": {
+                  "calleePath": "@.to",
+                  "operation": "DELEGATECALL"
+                }
+              },
+              {
+                "path": "calls.[].onSuccess",
+                "label": "If it succeeds",
+                "format": "enum",
+                "params": {
+                  "$ref": "$.metadata.enums.onSuccess"
+                }
+              },
+              {
+                "path": "calls.[].onFailure",
+                "label": "If it fails",
+                "format": "enum",
+                "params": {
+                  "$ref": "$.metadata.enums.onFailure"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "externalSwap(address executor,bool payerIsRouter,bool refundAsNative,(address tokenIn,address tokenOut,uint128 amountInMaximum,uint128 amountOutMinimum,address externalRouter,bytes externalRouterCalldata,address recipient,uint256 deadline) params)": {
+        "intent": "Swap on an external router",
+        "fields": [
+          {
+            "path": "params.amountInMaximum",
+            "label": "Send at most",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokenIn",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.amountOutMinimum",
+            "label": "Receive at least",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "params.tokenOut",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "params.recipient",
+            "label": "Recipient",
+            "format": "addressName"
+          },
+          {
+            "path": "params.externalRouter",
+            "label": "Through",
+            "format": "addressName"
+          },
+          {
+            "path": "executor",
+            "label": "Executor",
+            "format": "addressName"
+          },
+          {
+            "path": "params.externalRouterCalldata",
+            "label": "Router call",
+            "format": "calldata",
+            "params": {
+              "calleePath": "params.externalRouter"
+            }
+          },
+          {
+            "path": "params.deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "refundETH()": {
+        "intent": "Refund unused ETH",
+        "fields": []
+      },
+      "unwrapWETH9(uint256 amountMinimum,address recipient)": {
+        "intent": "Unwrap WETH",
+        "fields": [
+          {
+            "path": "amountMinimum",
+            "label": "At least",
+            "format": "amount"
+          },
+          {
+            "path": "recipient",
+            "label": "Recipient",
+            "format": "addressName"
+          }
+        ]
+      },
+      "sweepToken(address token,uint256 amountMinimum,address recipient)": {
+        "intent": "Sweep token",
+        "fields": [
+          {
+            "path": "amountMinimum",
+            "label": "At least",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "token",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "path": "recipient",
+            "label": "Recipient",
+            "format": "addressName"
+          }
+        ]
+      },
+      "selfPermit(address token,uint256 value,uint256 deadline,uint8 v,bytes32 r,bytes32 s)": {
+        "intent": "Permit the router",
+        "fields": [
+          {
+            "path": "value",
+            "label": "Allowance",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "token",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ],
+              "threshold": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            }
+          },
+          {
+            "path": "deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      },
+      "selfPermitIfNecessary(address token,uint256 value,uint256 deadline,uint8 v,bytes32 r,bytes32 s)": {
+        "intent": "Permit the router",
+        "fields": [
+          {
+            "path": "value",
+            "label": "Allowance",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "token",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ],
+              "threshold": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            }
+          },
+          {
+            "path": "deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

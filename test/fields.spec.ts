@@ -1,3 +1,4 @@
+import type { DisplayField } from "../src/types.js";
 /**
  * Unit tests for the field processing pipeline (fields.ts).
  * Tests applyFieldFormats() with mocked resolvePath and getArrayLength
@@ -68,7 +69,7 @@ describe("applyFieldFormats", () => {
 
       assert(!("warnings" in result));
       expect(result.fields).toHaveLength(1);
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.label).toBe("Amount");
       expect(field.value).toBe("42");
@@ -104,7 +105,7 @@ describe("applyFieldFormats", () => {
 
       assert(!("warnings" in result));
       expect(result.fields).toHaveLength(1);
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.label).toBe("Amount");
     });
@@ -129,7 +130,7 @@ describe("applyFieldFormats", () => {
 
       assert(!("warnings" in result));
       expect(result.fields).toHaveLength(1);
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.label).toBe("Defined Label");
       expect(field.value).toBe("99");
@@ -164,7 +165,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.label).toBe("Custom Date");
       expect(field.value).toContain("2023");
@@ -244,18 +245,18 @@ describe("applyFieldFormats", () => {
       assert(!("warnings" in result));
       expect(result.fields).toHaveLength(1);
 
-      const group = result.fields[0];
+      const group = result.fields[0] as DisplayField;
       assert(isFieldGroup(group));
       expect(group.label).toBe("Items");
       expect(group.fields).toHaveLength(4);
-      expect(group.fields[0].label).toBe("Name");
-      expect(group.fields[0].value).toBe("Alice");
-      expect(group.fields[1].label).toBe("Value");
-      expect(group.fields[1].value).toBe("100");
-      expect(group.fields[2].label).toBe("Name");
-      expect(group.fields[2].value).toBe("Bob");
-      expect(group.fields[3].label).toBe("Value");
-      expect(group.fields[3].value).toBe("200");
+      expect((group.fields[0] as DisplayField).label).toBe("Name");
+      expect((group.fields[0] as DisplayField).value).toBe("Alice");
+      expect((group.fields[1] as DisplayField).label).toBe("Value");
+      expect((group.fields[1] as DisplayField).value).toBe("100");
+      expect((group.fields[2] as DisplayField).label).toBe("Name");
+      expect((group.fields[2] as DisplayField).value).toBe("Bob");
+      expect((group.fields[3] as DisplayField).label).toBe("Value");
+      expect((group.fields[3] as DisplayField).value).toBe("200");
     });
 
     it("returns EMPTY_ARRAY warning for empty group array", async () => {
@@ -281,7 +282,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const group = result.fields[0];
+      const group = result.fields[0] as DisplayField;
       assert(isFieldGroup(group));
       expect(group.fields).toHaveLength(0);
       assert(group.warning);
@@ -329,14 +330,14 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const group = result.fields[0];
+      const group = result.fields[0] as DisplayField;
       assert(isFieldGroup(group));
       // Sequential: addrs[0], addrs[1], vals[0], vals[1]
       expect(group.fields).toHaveLength(4);
-      expect(group.fields[0].label).toBe("Address");
-      expect(group.fields[1].label).toBe("Address");
-      expect(group.fields[2].label).toBe("Value");
-      expect(group.fields[3].label).toBe("Value");
+      expect((group.fields[0] as DisplayField).label).toBe("Address");
+      expect((group.fields[1] as DisplayField).label).toBe("Address");
+      expect((group.fields[2] as DisplayField).label).toBe("Value");
+      expect((group.fields[3] as DisplayField).label).toBe("Value");
     });
 
     it("bundled mode: interleaves array elements", async () => {
@@ -370,14 +371,14 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const group = result.fields[0];
+      const group = result.fields[0] as DisplayField;
       assert(isFieldGroup(group));
       // Bundled: addrs[0], vals[0], addrs[1], vals[1]
       expect(group.fields).toHaveLength(4);
-      expect(group.fields[0].label).toBe("Address");
-      expect(group.fields[1].label).toBe("Value");
-      expect(group.fields[2].label).toBe("Address");
-      expect(group.fields[3].label).toBe("Value");
+      expect((group.fields[0] as DisplayField).label).toBe("Address");
+      expect((group.fields[1] as DisplayField).label).toBe("Value");
+      expect((group.fields[2] as DisplayField).label).toBe("Address");
+      expect((group.fields[3] as DisplayField).label).toBe("Value");
     });
 
     it("bundled mode: returns error for mismatched array lengths", async () => {
@@ -483,12 +484,12 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const group = result.fields[0];
+      const group = result.fields[0] as DisplayField;
       assert(isFieldGroup(group));
-      expect(group.fields[0].value).toBe("10");
-      expect(group.fields[0].separator).toBe("Item 0");
-      expect(group.fields[1].value).toBe("20");
-      expect(group.fields[1].separator).toBe("Item 1");
+      expect((group.fields[0] as DisplayField).value).toBe("10");
+      expect((group.fields[0] as DisplayField).separator).toBe("Item 0");
+      expect((group.fields[1] as DisplayField).value).toBe("20");
+      expect((group.fields[1] as DisplayField).separator).toBe("Item 1");
       expect(result.renderedValues.get("vals.[]")).toBe("10 and 20");
       expect(result.renderedValues.get("vals")).toBe("10 and 20");
     });
@@ -532,7 +533,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("1 USDC");
     });
@@ -564,7 +565,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toContain("2023");
     });
@@ -596,7 +597,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       // raw format on bytes → hex rendering
       expect(field.value).toBe("0x52");
@@ -631,7 +632,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.fieldType).toBe("address");
       expect(field.format).toBe("addressName");
@@ -871,7 +872,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("1000000");
       expect(field.fieldType).toBe("uint");
@@ -894,7 +895,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.rawEncryptedValue).toBeUndefined();
     });
@@ -961,7 +962,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("[Encrypted Amount]");
       expect(field.fieldType).toBe("bytes");
@@ -983,7 +984,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("[Encrypted Amount]");
       expect(field.warning?.code).toBe("DECRYPTION_FAILED");
@@ -1001,7 +1002,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       // Never the ciphertext — that would read as if it were the value. The
       // raw value is still available on rawEncryptedValue.
@@ -1026,7 +1027,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("[Encrypted Amount]");
       expect(field.fieldType).toBe("bytes");
@@ -1054,7 +1055,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("[Encrypted Amount]");
       expect(field.fieldType).toBe("bytes");
@@ -1086,7 +1087,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("1000000");
       expect(field.fieldType).toBe("uint");
@@ -1113,7 +1114,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("[Encrypted Amount]");
       expect(field.warning?.code).toBe("DECRYPTION_FAILED");
@@ -1137,7 +1138,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("1000000");
       expect(field.warning).toBeUndefined();
@@ -1161,7 +1162,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("[Encrypted Amount]");
       expect(field.warning?.code).toBe("DECRYPTION_FAILED");
@@ -1182,7 +1183,7 @@ describe("applyFieldFormats", () => {
           { resolveDecryptedValue: async () => ({ value }) },
         );
         assert(!("warnings" in result));
-        const field = result.fields[0];
+        const field = result.fields[0] as DisplayField;
         assert(!isFieldGroup(field));
         return field;
       };
@@ -1212,7 +1213,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("-1");
     });
@@ -1230,7 +1231,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("[Encrypted Amount]");
       expect(field.warning?.code).toBe("DECRYPTION_FAILED");
@@ -1286,7 +1287,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("[Encrypted Amount]");
       expect(field.warning?.code).toBe("DECRYPTION_FAILED");
@@ -1314,7 +1315,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("1000000");
       expect(field.warning).toBeUndefined();
@@ -1392,7 +1393,7 @@ describe("applyFieldFormats", () => {
 
       assert(!("warnings" in result));
       expect(result.fields).toHaveLength(1);
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.label).toBe("Amount");
       expect(field.value).toBe("1 WETH");
@@ -1418,7 +1419,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("2 USDC137");
       expect(field.tokenAddress).toBe(USDC);
@@ -1449,7 +1450,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       // The token is resolved on the mapped chain, not the container's
       expect(calls).toEqual([137]);
@@ -1485,7 +1486,7 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const field = result.fields[0];
+      const field = result.fields[0] as DisplayField;
       assert(!isFieldGroup(field));
       expect(field.value).toBe("1 WETH");
       expect(field.tokenAddress).toBe(WETH);
@@ -1518,7 +1519,7 @@ describe("applyFieldFormats", () => {
           "tokens.[0]": ADDR(TOKEN_A),
           "tokens.[1]": ADDR(TOKEN_B),
         }),
-        mapArrayLength({ amounts: 2 }),
+        mapArrayLength({ amounts: 2, tokens: 2 }),
         1,
         {
           maps: {
@@ -1531,13 +1532,13 @@ describe("applyFieldFormats", () => {
       );
 
       assert(!("warnings" in result));
-      const group = result.fields[0];
+      const group = result.fields[0] as DisplayField;
       assert(isFieldGroup(group));
       expect(group.fields).toHaveLength(2);
-      expect(group.fields[0].value).toBe("1 WETH");
-      expect(group.fields[0].tokenAddress).toBe(WETH);
-      expect(group.fields[1].value).toBe("2 USDC1");
-      expect(group.fields[1].tokenAddress).toBe(USDC);
+      expect((group.fields[0] as DisplayField).value).toBe("1 WETH");
+      expect((group.fields[0] as DisplayField).tokenAddress).toBe(WETH);
+      expect((group.fields[1] as DisplayField).value).toBe("2 USDC1");
+      expect((group.fields[1] as DisplayField).tokenAddress).toBe(USDC);
     });
 
     it("abandons the format with INVALID_DESCRIPTOR when no map entry matches", async () => {

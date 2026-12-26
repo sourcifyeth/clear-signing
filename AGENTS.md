@@ -25,6 +25,13 @@ src/
 ├── github-registry-client.ts   # I/O layer: GitHub raw/API URL construction and fetch helpers
 ├── github-registry-index.ts    # In-memory index built from the GitHub registry file tree
 ├── filesystem.ts               # Separate entry point (/filesystem): Node-only filesystem resolver
+├── layout.ts                   # ERC-7730 2.2.0: customEncoding decoding into the value store
+├── extended.ts                 # 2.2.0 field kinds: customEncoding, switch, interaction, operation
+├── dispatch.ts                 # 2.2.0: top-level switch (command tables keyed by calldata)
+├── switch.ts                   # Matching values against the keys of `cases`, maps and enums, `mask`
+├── nested.ts                   # Nested calls: container values, delegatecall warnings
+├── scope.ts                    # 2.2.0 path scopes: `~`, `.[]` in params, decoded value store
+├── errors.ts                   # FormatError, thrown to abandon a clear-signing view
 ├── builder.ts                  # Separate entry point (/builder): input models, buildCalldata()
 └── builder.types.ts            # Public types of the builder entry point
 
@@ -437,10 +444,11 @@ warning and no model. A descriptor without any function format gives
 - `path` is `@.value` → input with `type: "uint256"`. Other `@.` paths → left out.
 - `path` with a byte slice (`parseByteSlice`) or a fixed index (`.[N]`, `.[-N]`)
   → left out; the input stays uncovered and is appended.
-- Else an input path: `#.` stripped, group prefix applied by the `fields.ts`
-  rules (struct group and `.[]` array group scope their children; a group whose
-  children have `.[]` paths does not; `@.` / `$.` children stay absolute). The
-  path must name an input; else the field is left out and nothing is covered.
+- Else an input path: `#.` stripped, or the group prefix applied to a path
+  without a root by the `fields.ts` rules (struct group and `.[]` array group
+  scope their children; a group whose children have `.[]` paths does not; `#.` /
+  `@.` / `$.` children stay absolute). The path must name an input;
+  else the field is left out and nothing is covered.
   The path is marked covered and gets `type` (a tuple is spelled
   `(address token,uint256 amount)[]`). A later field with the same path is left
   out: a descriptor can show one input in more than one way (alternative
@@ -556,7 +564,9 @@ format: the value is decrypted first, then rendered by the format above.
   container's chain. Optional `selector`/`selectorPath` is prepended to the value when
   the field carries bare arguments; `amount`/`amountPath` and `spender`/`spenderPath`
   become the inner tx's `value` and `from`. Falls back to raw with
-  `FORMAT_PARAM_RESOLUTION_ERROR` (unresolvable `callee`/`chainId` param),
+  `FORMAT_PARAM_RESOLUTION_ERROR` (unresolvable `callee`, `chainId`, `amount` or
+  `spender` param; a `DELEGATECALL` ignores the last two, and keeps an
+  `embeddedCalldata` with only `operation`, so that it is shown even if hidden),
   `CONTAINER_MISSING_CHAIN_ID`, or `EMBEDDED_CALLDATA_NOT_SUPPORTED` (the caller
   supplied no nested formatter — `index.ts` always does, so this only surfaces when
   `formatCalldata`/`formatEip712` are driven directly).
@@ -680,12 +690,12 @@ There is no built-in address book. All name resolution is delegated to the walle
 
 ERC-7730 defines multiple path prefixes:
 
-| Prefix         | Meaning                                                 |
-| -------------- | ------------------------------------------------------- |
-| _(none)_       | Calldata argument name / EIP-712 message field name     |
-| `#.`           | Absolute structured data root (equivalent to bare name) |
-| `@.`           | Container path (transaction or typed data metadata)     |
-| `$.metadata.*` | Descriptor metadata field                               |
+| Prefix         | Meaning                                              |
+| -------------- | ---------------------------------------------------- |
+| _(none)_       | Argument / message field name, relative to the group |
+| `#.`           | Structured data root, also inside a group            |
+| `@.`           | Container path (transaction or typed data metadata)  |
+| `$.metadata.*` | Descriptor metadata field                            |
 
 #### EVM Transaction container paths (`@.` prefix)
 

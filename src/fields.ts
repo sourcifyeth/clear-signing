@@ -15,6 +15,8 @@ import type {
   DescriptorFormatSpec,
   DescriptorMapReference,
   DescriptorMetadata,
+  DescriptorOperation,
+  DescriptorSwitch,
   DisplayField,
   DisplayFieldGroup,
   ExternalDataProvider,
@@ -36,7 +38,7 @@ import {
   isFieldGroup,
   mergeDefinitions,
   resolveFieldValue,
-  resolveMetadataEntry,
+  resolveMetadataValue,
   resolvedToAddress,
   stripStructuredRootPrefix,
   toArgumentValue,
@@ -55,20 +57,99 @@ import {
 } from "./utils.js";
 import type { RenderFieldResult } from "./formatters.js";
 import { renderField } from "./formatters.js";
+import { FormatError, invalidDescriptor, invalidForInput } from "./errors.js";
+import {
+  predecode,
+  renderCustomEncoding,
+  renderInteraction,
+  renderSwitch,
+  resolveOperation,
+} from "./extended.js";
+import type { LayoutTree } from "./layout.js";
+import type { DecodedStore, Scope } from "./scope.js";
+import { scopedResolvePath, storeKey, arrayLength } from "./scope.js";
+import { hiddenDelegatecalls } from "./nested.js";
+import { applyMask, selectEntry } from "./switch.js";
 
 /** Callback to get the length of an array at a given container path. */
 export type GetArrayLength = (path: string) => number;
 
+/** What is needed beyond path lookup for the 2.2.0 field kinds (calldata). */
+export interface Engine {
+  store: DecodedStore;
+  /** Answers the `@.` and `$.` roots. */
+  base: BaseResolvePath;
+  layouts: Map<string, LayoutTree>;
+  /** Store keys of entries that display themselves. */
+  inlineKeys: Set<string>;
+  /** Counter giving each decoded switch case its own key. */
+  cases: number;
+}
+
+export function createEngine(
+  store: DecodedStore,
+  base: BaseResolvePath,
+): Engine {
+  return {
+    store,
+    base,
+    layouts: new Map(),
+    inlineKeys: new Set(),
+    cases: 0,
+  };
+}
+
+/** One row, or a group of rows, of the display model. */
+export type Item = DisplayField | DisplayFieldGroup;
+
 /** Shared context threaded through all internal processing functions. */
-interface FieldContext {
+export interface FieldContext {
   definitions: Record<string, DescriptorFieldFormat>;
   resolvePath: ResolvePath;
   getArrayLength: GetArrayLength;
+  /** Set inside a group that holds a group. */
+  inNestedGroup?: boolean;
   chainId: number | undefined;
   metadata: DescriptorMetadata | undefined;
   renderedValues: Map<string, string>;
   externalDataProvider?: ExternalDataProvider;
   formatEmbeddedCalldata?: FormatCalldata;
+  engine?: Engine;
+  scope: Scope;
+  /** The field was made by the library, not written in the descriptor. */
+  synthetic?: boolean;
+  /** Read a byte string as whatever the format expects. */
+  coerce?: boolean;
+  /** Paths of the display fields that can address an entry, see `predecode`. */
+  addressed?: string[];
+}
+
+/** The same context with paths resolved in another scope. */
+export function childContext(
+  ctx: FieldContext,
+  scope: Scope,
+  flags: Partial<Pick<FieldContext, "synthetic" | "coerce">> = {},
+): FieldContext {
+  const { engine } = ctx;
+  const base: FieldContext = {
+    ...ctx,
+    scope,
+    synthetic: flags.synthetic,
+    coerce: flags.coerce,
+  };
+  if (!engine) return base;
+
+  const resolve = scopedResolvePath(engine.store, scope, engine.base);
+  const length = (path: string): number => {
+    const key = storeKey(path, scope, engine.store);
+    return key === undefined ? 0 : arrayLength(engine.store, key);
+  };
+
+  return {
+    ...base,
+    resolvePath: buildSliceResolvePath(resolve),
+    getArrayLength: length,
+  };
 }
 
 /**
@@ -87,50 +168,160 @@ export async function applyFieldFormats(
   metadata: DescriptorMetadata | undefined,
   externalDataProvider?: ExternalDataProvider,
   formatEmbeddedCalldata?: FormatCalldata,
+  engine?: Engine,
 ): Promise<
   | {
-      fields: (DisplayField | DisplayFieldGroup)[];
+      fields: Item[];
       renderedValues: Map<string, string>;
     }
   | { warnings: Warning[] }
 > {
   const renderedValues = new Map<string, string>();
-  const sliceResolvePath = buildSliceResolvePath(resolvePath);
-  const ctx: FieldContext = {
+  const root: FieldContext = {
     definitions,
-    resolvePath: sliceResolvePath,
+    resolvePath: buildSliceResolvePath(resolvePath),
     getArrayLength,
     chainId,
     metadata,
     renderedValues,
     externalDataProvider,
     formatEmbeddedCalldata,
+    engine,
+    scope: {},
   };
+  const ctx = engine ? childContext(root, {}) : root;
 
-  const fields: (DisplayField | DisplayFieldGroup)[] = [];
-
-  for (const fieldSpec of format.fields ?? []) {
-    if (isFieldGroup(fieldSpec)) {
-      const groupResult = fieldSpec.path?.endsWith(".[]")
-        ? await processGroupArrayPath(fieldSpec, ctx)
-        : groupHasArrayChildren(fieldSpec)
-          ? await processChildArrayPaths(fieldSpec, ctx)
-          : await processStructGroup(fieldSpec, ctx);
-      if ("warnings" in groupResult) return groupResult;
-      fields.push(groupResult.group);
-    } else if (fieldSpec.path?.includes(".[]")) {
-      if (fieldSpec.visible === "never") continue;
-      const arrayResult = await processArrayField(fieldSpec, ctx);
-      if ("warnings" in arrayResult) return arrayResult;
-      fields.push(arrayResult.group);
-    } else {
-      const result = await processSingleField(fieldSpec, ctx);
-      if ("warnings" in result) return result;
-      if (result.field) fields.push(result.field);
+  try {
+    const fields = await processFields(format.fields ?? [], ctx);
+    return { fields, renderedValues };
+  } catch (error) {
+    if (error instanceof FormatError) {
+      return { warnings: [warn(error.code, error.message)] };
     }
+    throw error;
+  }
+}
+
+/** Process the fields of a format or switch case. Throws {@link FormatError}. */
+export async function processFields(
+  fieldSpecs: (DescriptorFieldFormat | DescriptorFieldGroup)[],
+  ctx: FieldContext,
+): Promise<Item[]> {
+  ctx = predecode(fieldSpecs, ctx);
+  const items: Item[] = [];
+
+  for (const fieldSpec of fieldSpecs) {
+    let result: { items: Item[] } | { warnings: Warning[] };
+    if (isFieldGroup(fieldSpec)) {
+      const groupResult = needsScopedGroup(fieldSpec, ctx)
+        ? await processScopedGroup(fieldSpec, ctx)
+        : fieldSpec.path?.endsWith(".[]")
+          ? await processGroupArrayPath(fieldSpec, ctx)
+          : groupHasArrayChildren(fieldSpec)
+            ? await processChildArrayPaths(fieldSpec, ctx)
+            : await processStructGroup(fieldSpec, ctx);
+      result =
+        "warnings" in groupResult
+          ? groupResult
+          : { items: [groupResult.group] };
+    } else if (fieldSpec.path?.includes(".[]")) {
+      const { merged } = mergeDefinitions(fieldSpec, ctx.definitions);
+      if (fieldSpec.visible === "never" && !mustProcess(merged)) continue;
+      const arrayResult = await processArrayField(fieldSpec, ctx);
+      result =
+        "warnings" in arrayResult
+          ? arrayResult
+          : { items: nonEmpty(arrayResult.group) };
+    } else {
+      result = await processSingleField(fieldSpec, ctx);
+    }
+    if ("warnings" in result) {
+      const [first] = result.warnings;
+      throw new FormatError(first.code, first.message);
+    }
+    items.push(...result.items);
   }
 
-  return { fields, renderedValues };
+  return items;
+}
+
+/**
+ * True if the children need the group's prefix in the scope: a group inside a
+ * group, a child that decodes its value, or one that uses a parallel array.
+ * Only calldata has a scope; elsewhere a nested group stays unsupported.
+ */
+function needsScopedGroup(
+  group: DescriptorFieldGroup,
+  ctx: FieldContext,
+): boolean {
+  if (!ctx.engine) return false;
+  const fields = group.fields ?? [];
+  if (ctx.inNestedGroup === true || fields.some(isFieldGroup)) return true;
+  if (group.path === undefined || groupHasArrayChildren(group)) return false;
+  return fields.some(
+    (field) =>
+      !isFieldGroup(field) &&
+      (field.switch !== undefined ||
+        field.interaction !== undefined ||
+        field.format === "customEncoding" ||
+        parallelArrays(field).length > 0),
+  );
+}
+
+/**
+ * A group whose children are resolved against its path: once, or once per
+ * element when the path ends in `.[]`.
+ */
+async function processScopedGroup(
+  group: DescriptorFieldGroup,
+  ctx: FieldContext,
+): Promise<{ group: DisplayFieldGroup } | { warnings: Warning[] }> {
+  const isArray = group.path?.endsWith(".[]") === true;
+  const basePath = parseGroupBasePath(group.path);
+  const length = isArray ? ctx.getArrayLength(basePath) : 1;
+  if (length === 0) {
+    return {
+      group: emptyArrayGroup(group.label, `Array at '${basePath}' is empty`),
+    };
+  }
+
+  const { engine } = ctx;
+  const key = engine && storeKey(basePath, ctx.scope, engine.store);
+  if (key === undefined)
+    invalidDescriptor(`No value at group path '${basePath}'`);
+
+  const fields: Item[] = [];
+  for (let i = 0; i < length; i++) {
+    const local = isArray ? `${key}.[${i}]` : key;
+    const scope = {
+      ...ctx.scope,
+      local,
+      tilde: local,
+      ...(isArray && { iteration: { index: i, length } }),
+    };
+    const step = childContext(ctx, scope);
+    step.inNestedGroup = true;
+    fields.push(...(await processFields(group.fields ?? [], step)));
+  }
+  return { group: { label: group.label, fields } };
+}
+
+/**
+ * True if a hidden field still has to be processed: its value must decode, and
+ * it may describe a delegatecall.
+ */
+function mustProcess(field: DescriptorFieldFormat): boolean {
+  return (
+    field.switch !== undefined ||
+    field.interaction !== undefined ||
+    field.format === "customEncoding" ||
+    (field.format === "calldata" && field.params?.operation !== undefined)
+  );
+}
+
+/** Drop a group whose rows are all hidden, unless it carries a warning. */
+function nonEmpty(group: DisplayFieldGroup): Item[] {
+  return group.fields.length > 0 || group.warning ? [group] : [];
 }
 
 /**
@@ -166,18 +357,18 @@ async function processArrayField(
 
   joinArrayValues(fieldArrayPaths, ctx.renderedValues);
   return {
-    group: { fields: iterResult.fields },
+    group: { label: undefined, fields: iterResult.fields },
   };
 }
 
 /**
  * Process a single (non-group) field spec.
- * Returns null if the field is hidden.
+ * Returns no items if the field is hidden.
  */
-async function processSingleField(
+export async function processSingleField(
   fieldSpec: DescriptorFieldFormat,
   ctx: FieldContext,
-): Promise<{ field: DisplayField | null } | { warnings: Warning[] }> {
+): Promise<{ items: Item[] } | { warnings: Warning[] }> {
   const definitionResult = mergeDefinitions(fieldSpec, ctx.definitions);
   const defWarnings = definitionResult.warnings;
   let merged = definitionResult.merged;
@@ -189,7 +380,47 @@ async function processSingleField(
     };
   }
 
-  if (merged.visible === "never") return { field: null };
+  if (merged.interaction) {
+    if (typeof merged.visible === "object") {
+      invalidDescriptor(
+        "A field with interaction cannot use a visibility rule",
+      );
+    }
+    const items = await renderInteraction(merged, ctx);
+    return { items: shownItems(items, merged.visible === "never", ctx) };
+  }
+  if (merged.switch || merged.format === "customEncoding") {
+    // The rule compares the value before it is decoded.
+    let hide = merged.visible === "never";
+    if (typeof merged.visible === "object") {
+      const value = resolveFieldValue(merged, ctx.resolvePath);
+      if (!value) invalidForInput(`Path '${merged.path}' does not exist`);
+      const visibility = evaluateVisibility(
+        merged.visible,
+        value.type === "bytes-slice"
+          ? { type: "bytes", bytes: value.bytes }
+          : value,
+        merged.label ?? merged.path ?? "",
+      );
+      if ("warning" in visibility) return { warnings: [visibility.warning] };
+      hide = visibility.hide;
+    }
+    const items = merged.switch
+      ? await renderSwitch(merged, ctx)
+      : await renderCustomEncoding(merged, ctx, hide);
+    return { items: shownItems(items, hide, ctx) };
+  }
+
+  if (merged.visible === "never" && !mustProcess(merged)) return { items: [] };
+
+  if (ctx.engine && !ctx.synthetic && merged.path) {
+    const key = storeKey(merged.path, ctx.scope, ctx.engine.store);
+    if (key !== undefined && ctx.engine.inlineKeys.has(key)) {
+      invalidDescriptor(
+        `'${merged.path}' is displayed by its entry and by a field`,
+      );
+    }
+  }
 
   // Substitute metadata.maps references in the params before anything is
   // rendered, so format handlers only ever see constants.
@@ -199,7 +430,7 @@ async function processSingleField(
     ctx.metadata,
   );
   if ("warning" in mapResult) return { warnings: [mapResult.warning] };
-  merged = mapResult.field;
+  merged = { ...merged, params: mapResult.params };
 
   const resolvedValue = resolveFieldValue(merged, ctx.resolvePath);
   if (!resolvedValue) {
@@ -223,23 +454,24 @@ async function processSingleField(
     };
   }
 
-  if (!merged.format || !merged.label) {
+  if (!merged.label && merged.visible !== "never") {
     return {
       warnings: [
-        warn(
-          "INVALID_DESCRIPTOR",
-          `Missing ${!merged.format ? "format" : "label"} for field '${merged.label ?? merged.path}'`,
-        ),
+        warn("INVALID_DESCRIPTOR", `Missing label for field '${merged.path}'`),
       ],
     };
   }
+  // A field without a format is shown as raw.
+  const format = merged.format ?? "raw";
 
   // Convert bytes-slice to a typed ArgumentValue based on the field format,
   // and coerce uint/int → address when the format expects an address (some
   // descriptors store addresses in uint256 slots, e.g. 1inch's `Address` type).
   let argValue: ArgumentValue = coerceResolvedValue(
-    resolvedValue,
-    merged.format,
+    ctx.coerce && resolvedValue.type === "bytes"
+      ? { type: "bytes-slice", bytes: resolvedValue.bytes }
+      : resolvedValue,
+    format,
   );
 
   // Encrypted fields are decrypted before anything reads the value, so that
@@ -263,9 +495,14 @@ async function processSingleField(
     }
   }
 
-  const visibility = evaluateVisibility(merged.visible, argValue, merged.label);
+  const visibility = evaluateVisibility(
+    merged.visible,
+    argValue,
+    merged.label ?? merged.path ?? "",
+  );
   if ("warning" in visibility) return { warnings: [visibility.warning] };
-  if (visibility.hide) return { field: null };
+  const hide = visibility.hide || merged.visible === "never";
+  if (hide && !mustProcess(merged)) return { items: [] };
 
   let renderResult: RenderFieldResult;
   if (decryptionWarning) {
@@ -281,7 +518,7 @@ async function processSingleField(
   } else {
     renderResult = await renderField(
       argValue,
-      merged.format,
+      format,
       merged,
       ctx.resolvePath,
       ctx.chainId,
@@ -289,6 +526,17 @@ async function processSingleField(
       ctx.externalDataProvider,
       ctx.formatEmbeddedCalldata,
     );
+  }
+
+  // A delegatecall is reported even if the rest of the call is not known.
+  const { operation } = merged.params ?? {};
+  if (
+    format === "calldata" &&
+    operation !== undefined &&
+    !renderResult.embeddedCalldata &&
+    resolveOperation(operation, ctx.resolvePath) === "DELEGATECALL"
+  ) {
+    renderResult.embeddedCalldata = { display: {}, operation: "DELEGATECALL" };
   }
 
   const {
@@ -310,12 +558,16 @@ async function processSingleField(
     }
   }
 
+  if (format === "enum" && fieldWarning) {
+    invalidForInput(`No enum entry for the value of '${merged.path}'`);
+  }
+
   const displayField: DisplayField = {
-    label: merged.label,
+    label: merged.label ?? "Hidden call",
     value: rendered,
     ...(separator && { separator }),
     fieldType: argValue.type,
-    format: merged.format,
+    format,
     warning: fieldWarning,
     ...(rawAddress && { rawAddress }),
     ...(tokenAddress && { tokenAddress }),
@@ -323,10 +575,21 @@ async function processSingleField(
     ...(rawEncryptedValue && { rawEncryptedValue }),
   };
 
+  if (hide) return { items: shownItems([displayField], true, ctx) };
   if (merged.path) {
     ctx.renderedValues.set(stripStructuredRootPrefix(merged.path), rendered);
   }
-  return { field: displayField };
+  return { items: [displayField] };
+}
+
+/** The rows to display: of a hidden field, only its delegatecalls. */
+function shownItems(items: Item[], hide: boolean, ctx: FieldContext): Item[] {
+  return hide ? hiddenDelegatecalls(items, ctx.resolvePath) : items;
+}
+
+/** A path of a group's child. Only a path without a root is relative. */
+function pathInGroup(prefix: string, path: string): string {
+  return /^[#$@~](\.|$)/.test(path) ? path : `${prefix}.${path}`;
 }
 
 /**
@@ -346,19 +609,19 @@ async function processGroupArrayPath(
     };
   }
 
-  const allFields: DisplayField[] = [];
+  const allFields: Item[] = [];
   for (let i = 0; i < length; i++) {
+    const indexed = childContext(ctx, {
+      ...ctx.scope,
+      iteration: { index: i, length },
+    });
     const prefix = `${basePath}.[${i}]`;
-    const scopedResolvePath: ResolvePath = (path: string) => {
-      if (path.startsWith("@.") || path.startsWith("$.")) {
-        return ctx.resolvePath(path);
-      }
-      return ctx.resolvePath(`${prefix}.${stripStructuredRootPrefix(path)}`);
-    };
+    const scopedResolve: ResolvePath = (path: string) =>
+      indexed.resolvePath(pathInGroup(prefix, path));
 
     const result = await processFlatFields(group.fields ?? [], {
-      ...ctx,
-      resolvePath: scopedResolvePath,
+      ...indexed,
+      resolvePath: scopedResolve,
     });
     if ("warnings" in result) return result;
 
@@ -389,22 +652,11 @@ async function processChildArrayPaths(
     }
   }
 
-  // Per ERC-7730: when a field param references an array path, it must have
-  // the same length as the field's own array path.
-  const paramMismatch = checkParamArrayLengths(childFields, arrayPaths, ctx);
-  if (paramMismatch) return { warnings: [paramMismatch] };
-
-  if (arrayPaths.every((a) => a.length === 0)) {
-    return {
-      group: emptyArrayGroup(group.label, "All arrays in group are empty"),
-    };
-  }
-
   const isBundled = group.iteration === "bundled";
+  const first = arrayPaths[0]?.length ?? 0;
 
   if (isBundled) {
     const lengths = arrayPaths.map((a) => a.length);
-    const first = lengths[0];
     if (lengths.some((l) => l !== first)) {
       const detail = arrayPaths
         .map((a) => `${parseGroupBasePath(a.path)}=${a.length}`)
@@ -418,24 +670,55 @@ async function processChildArrayPaths(
         ],
       };
     }
+  }
 
+  // Per ERC-7730: when a field param references an array path, it must have
+  // the same length as the field's own array path.
+  const paramMismatch = checkParamArrayLengths(childFields, arrayPaths, ctx);
+  if (paramMismatch) return { warnings: [paramMismatch] };
+
+  if (arrayPaths.every((a) => a.length === 0)) {
+    return {
+      group: emptyArrayGroup(group.label, "All arrays in group are empty"),
+    };
+  }
+
+  if (isBundled) {
     // Bundled: pair children by index — a0[0] a1[0] a0[1] a1[1] ...
-    const allFields: DisplayField[] = [];
+    // A label with {index} heads each step instead of the whole group.
+    const heading = group.label?.includes("{index}") ? group.label : undefined;
+    const allFields: Item[] = [];
     for (let i = 0; i < first; i++) {
+      const step = childContext(ctx, {
+        ...ctx.scope,
+        iteration: { index: i, length: first },
+      });
       const result = await processFlatFields(
         expandArrayIndex(childFields, i),
-        ctx,
+        step,
       );
       if ("warnings" in result) return result;
-      allFields.push(...result.fields);
+      if (heading !== undefined) {
+        allFields.push({
+          label: heading.split("{index}").join(String(i)),
+          fields: result.fields,
+        });
+      } else {
+        allFields.push(...result.fields);
+      }
     }
 
     joinArrayValues(arrayPaths, ctx.renderedValues);
-    return { group: { label: group.label, fields: allFields } };
+    return {
+      group: {
+        label: heading !== undefined ? undefined : group.label,
+        fields: allFields,
+      },
+    };
   }
 
   // Sequential (default): iterate each child array fully — a0[0] a0[1] ... a1[0] a1[1] ...
-  const allFields: DisplayField[] = [];
+  const allFields: Item[] = [];
   for (const child of childFields) {
     if (isFieldGroup(child)) {
       return {
@@ -457,7 +740,7 @@ async function processChildArrayPaths(
     } else {
       const result = await processSingleField(child, ctx);
       if ("warnings" in result) return result;
-      if (result.field) allFields.push(result.field);
+      allFields.push(...result.items);
     }
   }
 
@@ -476,19 +759,13 @@ async function processStructGroup(
   group: DescriptorFieldGroup,
   ctx: FieldContext,
 ): Promise<{ group: DisplayFieldGroup } | { warnings: Warning[] }> {
-  const prefix = stripStructuredRootPrefix(parseGroupBasePath(group.path));
+  const prefix = parseGroupBasePath(group.path);
 
   const scopedCtx: FieldContext = prefix
     ? {
         ...ctx,
-        resolvePath: (path: string) => {
-          if (path.startsWith("@.") || path.startsWith("$.")) {
-            return ctx.resolvePath(path);
-          }
-          return ctx.resolvePath(
-            `${prefix}.${stripStructuredRootPrefix(path)}`,
-          );
-        },
+        resolvePath: (path: string) =>
+          ctx.resolvePath(pathInGroup(prefix, path)),
       }
     : ctx;
 
@@ -513,8 +790,9 @@ function groupHasArrayChildren(group: DescriptorFieldGroup): boolean {
 async function processFlatFields(
   fieldSpecs: (DescriptorFieldFormat | DescriptorFieldGroup)[],
   ctx: FieldContext,
-): Promise<{ fields: DisplayField[] } | { warnings: Warning[] }> {
-  const fields: DisplayField[] = [];
+): Promise<{ fields: Item[] } | { warnings: Warning[] }> {
+  ctx = predecode(fieldSpecs, ctx);
+  const fields: Item[] = [];
 
   for (const fieldSpec of fieldSpecs) {
     if (isFieldGroup(fieldSpec)) {
@@ -529,7 +807,7 @@ async function processFlatFields(
     }
     const result = await processSingleField(fieldSpec, ctx);
     if ("warnings" in result) return result;
-    if (result.field) fields.push(result.field);
+    fields.push(...result.items);
   }
 
   return { fields };
@@ -545,20 +823,102 @@ function emptyArrayGroup(
   return { label, fields: [], warning: warn("EMPTY_ARRAY", message) };
 }
 
+/** Apply `map` to every path in the params. */
+function mapParamPaths(
+  params: DescriptorFieldFormatParams,
+  map: (path: string) => string,
+): DescriptorFieldFormatParams {
+  const result: Record<string, unknown> = { ...params };
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string") result[key] = map(value);
+    else if (isMapReference(value)) {
+      result[key] = { ...value, keyPath: map(value.keyPath) };
+    } else if (key === "operation") {
+      const operation = value as Exclude<DescriptorOperation, string>;
+      result[key] = { ...operation, expression: map(operation.expression) };
+    }
+  }
+  return result as DescriptorFieldFormatParams;
+}
+
+/** The same for a `switch`, without the fields of its cases. */
+function mapSwitchPaths(
+  spec: DescriptorSwitch,
+  map: (path: string) => string,
+): DescriptorSwitch {
+  let { expression } = spec;
+  if (typeof expression === "string") expression = map(expression);
+  else if ("path" in expression) {
+    expression = { ...expression, path: map(expression.path) };
+  }
+  const cases = Object.entries(spec.cases ?? {}).map(([key, value]) => {
+    if (typeof value === "string") return [key, value];
+    const { switch: inner, format } = value;
+    const params = value.params as DescriptorFieldFormatParams | undefined;
+    return [
+      key,
+      {
+        ...value,
+        ...(inner !== undefined && {
+          switch: mapSwitchPaths(inner as DescriptorSwitch, map),
+        }),
+        ...(params !== undefined &&
+          format !== "customEncoding" && {
+            params: mapParamPaths(params, map),
+          }),
+      },
+    ];
+  });
+  return { expression, cases: Object.fromEntries(cases) };
+}
+
 /**
- * Expand a single field spec for a given array index:
- * replaces .[] with .[index] in path and all string-valued params.
+ * Apply `map` to the paths that a field uses next to its own `path`: in
+ * `params`, `switch` and `interaction`.
+ */
+function mapFieldPaths(
+  field: DescriptorFieldFormat,
+  map: (path: string) => string,
+): DescriptorFieldFormat {
+  const result = { ...field };
+  if (field.params && field.format !== "customEncoding") {
+    result.params = mapParamPaths(field.params, map);
+  }
+  if (field.switch) result.switch = mapSwitchPaths(field.switch, map);
+  if (field.interaction) {
+    const { args, ...rest } = field.interaction;
+    result.interaction = {
+      ...mapParamPaths(rest as DescriptorFieldFormatParams, map),
+      args: args?.map((arg) =>
+        arg.path === undefined ? arg : { ...arg, path: map(arg.path) },
+      ),
+    };
+  }
+  return result;
+}
+
+/** The `.[]` paths that a field uses next to its own `path`. */
+function parallelArrays(field: DescriptorFieldFormat): string[] {
+  const paths: string[] = [];
+  mapFieldPaths(field, (path) => {
+    if (path.includes(".[]")) paths.push(path);
+    return path;
+  });
+  return paths;
+}
+
+/**
+ * Expand a single field spec for a given array index: replaces .[] with
+ * .[index] in its path and in the paths that refer to parallel arrays.
  */
 function expandFieldForIndex(
   field: DescriptorFieldFormat,
   index: number,
 ): DescriptorFieldFormat {
+  const expand = (path: string) => path.replace(".[]", `.[${index}]`);
   return {
-    ...field,
-    path: field.path?.replace(".[]", `.[${index}]`),
-    ...(field.params
-      ? { params: expandParamArrayIndex(field.params, index) }
-      : {}),
+    ...mapFieldPaths(field, expand),
+    path: field.path && expand(field.path),
   };
 }
 
@@ -586,38 +946,25 @@ async function iterateArrayField(
   field: DescriptorFieldFormat,
   length: number,
   ctx: FieldContext,
-): Promise<{ fields: DisplayField[] } | { warnings: Warning[] }> {
-  const fields: DisplayField[] = [];
+): Promise<{ fields: Item[] } | { warnings: Warning[] }> {
+  const fields: Item[] = [];
   for (let i = 0; i < length; i++) {
     const indexed = expandFieldForIndex(field, i);
-    const result = await processSingleField(indexed, ctx);
+    const step = childContext(ctx, {
+      ...ctx.scope,
+      iteration: { index: i, length },
+    });
+    if (indexed.path?.includes(".[]")) {
+      const nested = await processArrayField(indexed, step);
+      if ("warnings" in nested) return nested;
+      fields.push(...nonEmpty(nested.group));
+      continue;
+    }
+    const result = await processSingleField(indexed, step);
     if ("warnings" in result) return result;
-    if (result.field) fields.push(result.field);
+    fields.push(...result.items);
   }
   return { fields };
-}
-
-/**
- * Replace .[] with .[index] in all string-valued params.
- * Per ERC-7730, params referencing array paths are iterated alongside the field.
- */
-function expandParamArrayIndex(
-  params: DescriptorFieldFormat["params"],
-  index: number,
-): DescriptorFieldFormat["params"] {
-  if (!params) return params;
-  const result: Record<string, unknown> = { ...params };
-  for (const [key, value] of Object.entries(result)) {
-    if (typeof value === "string" && value.includes(".[]")) {
-      result[key] = value.replace(".[]", `.[${index}]`);
-    } else if (isMapReference(value) && value.keyPath.includes(".[]")) {
-      result[key] = {
-        ...value,
-        keyPath: value.keyPath.replace(".[]", `.[${index}]`),
-      };
-    }
-  }
-  return result as DescriptorFieldFormat["params"];
 }
 
 /**
@@ -668,13 +1015,10 @@ function checkParamArrayLengths(
     )?.length;
     if (fieldLength === undefined) continue;
 
-    const params = child.params ?? {};
-    for (const paramValue of Object.values(params)) {
-      if (typeof paramValue !== "string" || !paramValue.includes(".[]"))
-        continue;
-      const paramBasePath = parseGroupBasePath(paramValue);
+    for (const path of parallelArrays(child)) {
+      const paramBasePath = parseGroupBasePath(path);
       const paramLength = ctx.getArrayLength(paramBasePath);
-      if (paramLength > 0 && paramLength !== fieldLength) {
+      if (paramLength !== fieldLength) {
         return warn(
           "PARAM_ARRAY_SIZE_MISMATCH",
           `Parameter array '${paramBasePath}' has length ${paramLength} but field array '${childBasePath}' has length ${fieldLength}`,
@@ -717,27 +1061,6 @@ function isMapReference(value: unknown): value is DescriptorMapReference {
 }
 
 /**
- * Canonical string form of a resolved key path value, used as the
- * `metadata.maps` lookup key: lowercase hex for addresses and bytes,
- * decimal for integers.
- */
-function mapKeyFromResolved(value: ArgumentValue | BytesSliceValue): string {
-  switch (value.type) {
-    case "address":
-    case "bytes":
-    case "bytes-slice":
-      return bytesToHex(value.bytes);
-    case "uint":
-    case "int":
-      return value.value.toString();
-    case "string":
-      return value.value;
-    case "bool":
-      return value.value ? "true" : "false";
-  }
-}
-
-/**
  * Resolve a `{ map, keyPath }` reference against `metadata.maps`.
  *
  * Per ERC-7730 a lookup miss makes the descriptor invalid for this
@@ -769,8 +1092,12 @@ function resolveMapReference(
     };
   }
 
-  const key = mapKeyFromResolved(resolved);
-  const value = resolveMetadataEntry(metadata, `${ref.map}.values`, key);
+  const key = ref.mask === undefined ? resolved : applyMask(resolved, ref.mask);
+  const entries = resolveMetadataValue(metadata, `${ref.map}.values`);
+  const value =
+    entries && typeof entries === "object"
+      ? selectEntry(entries as Record<string, unknown>, key)
+      : undefined;
   if (
     typeof value !== "string" &&
     typeof value !== "number" &&
@@ -779,7 +1106,7 @@ function resolveMapReference(
     return {
       warning: warn(
         "INVALID_DESCRIPTOR",
-        `No entry for key '${key}' in map '${ref.map}' (${where})`,
+        `No entry for key '${"bytes" in key ? bytesToHex(key.bytes) : key.value}' in map '${ref.map}' (${where})`,
       ),
     };
   }
@@ -790,12 +1117,12 @@ function resolveMapReference(
  * Substitute every map reference in the field's params with its resolved
  * constant. Values keep their JSON type, so a map can feed a numeric param.
  */
-function resolveParamMapReferences(
-  field: DescriptorFieldFormat,
+export function resolveParamMapReferences(
+  field: Pick<DescriptorFieldFormat, "params" | "label" | "path">,
   resolvePath: ResolvePath,
   metadata: DescriptorMetadata | undefined,
-): { field: DescriptorFieldFormat } | { warning: Warning } {
-  if (!field.params) return { field };
+): { params: DescriptorFieldFormatParams | undefined } | { warning: Warning } {
+  if (!field.params) return { params: undefined };
 
   let substituted: Record<string, unknown> | undefined;
   for (const [name, value] of Object.entries(field.params)) {
@@ -811,9 +1138,8 @@ function resolveParamMapReferences(
     substituted[name] = result.value;
   }
 
-  if (!substituted) return { field };
   return {
-    field: { ...field, params: substituted as DescriptorFieldFormatParams },
+    params: substituted ?? field.params,
   };
 }
 
