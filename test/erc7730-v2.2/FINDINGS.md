@@ -30,21 +30,30 @@ fifteen contract families run over mainnet transactions.
     case now decodes as `abi.decode` in Solidity 0.9.0, which ignores them. The
     MetaSwap descriptor relies on that.
 
-## Still open in the spec
+## A contract that asks an account to make a call
 
-In a nested `CALL`, `@.from` is the contract that is called now, unless the
-field sets `spender`. That is wrong when a descriptor skips a call and shows a
-later one:
+In a nested `CALL`, `@.from` is the contract that is called now. That is right
+only if the descriptor shows every call in between. DelegationManager and Zodiac
+Roles do not call the target: they ask an account to do it. Their descriptors
+used to show the call to the target directly, with the wrong caller. `spender`
+does not fix that for a delegatecall, which ignores it.
 
-- DelegationManager asks the delegator's account to make the call. Our
-  descriptor shows only the call that the account makes, so `@.from` in it is
-  DelegationManager. With one delegation in the usual encoding, the account is
-  at `permissionContexts.[].[140:160]`. With more, its position varies.
-- Zodiac Roles asks a Safe to make the call. The calldata does not name the
-  Safe.
+Both now show the call to the account, and the descriptor of the account shows
+the call to the target:
 
-The spec does not say that such a descriptor has to set `spender`, or what to do
-if it cannot name the caller.
+- **DelegationManager** calls `executeFromExecutor` on the delegator of the last
+  delegation. The call is shown in the `switch` case that decodes the
+  delegations, because only a path in that case can read them. Without a
+  delegation, the account is the sender's.
+- **Zodiac Roles** calls `execTransactionFromModule` on its Safe, which the
+  calldata does not name. A map gives the Safe of each module. It has to be
+  updated if the owner of a module calls `setTarget`.
+
+The wallet has to find the implementation of the account, from its EIP-7702
+delegation or its proxy. The library does not do that: the tests bind the
+descriptors to the accounts in `fixtures/accounts.json`. If the implementation
+has no descriptor, the wallet shows the call to the account but not the call to
+the target.
 
 ## Delegatecalls
 
@@ -119,8 +128,7 @@ and runs Universal Router commands. It reuses the router's command table.
 - The command layouts belong to one router, so `visible.mustMatch` refuses any
   other. That refused 2 of 997 sampled transactions.
 
-Zodiac Roles needs only `calldata` with `operation`. The account that makes the
-call is the Safe the module is attached to, which the calldata does not name.
+Zodiac Roles is described above.
 
 Seaport has `fulfillAvailableAdvancedOrders` and `matchAdvancedOrders`, the two
 functions the registry descriptor lacks. Each item switches on its own

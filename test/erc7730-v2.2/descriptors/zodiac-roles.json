@@ -42,10 +42,18 @@
   "metadata": {
     "owner": "Gnosis Guild",
     "contractName": "Roles",
-    "enums": {
-      "operation": {
-        "0": "Call",
-        "1": "Delegate call"
+    "maps": {
+      "safes": {
+        "values": {
+          "0x4805a4608449a14d76fb3ab55ed9190155cdc0cb": "0x5a209e1dda43cd42a0867b14c740b14fe4c1068b",
+          "0x6d403019acdc3b1fbad428ebc93b779a28a4a968": "0x5a4dd5e21729cdd49faa8e059e3b9ba5bc4753c1",
+          "0xbdba16ee8600a5af27eec88e00abed7eb09413ab": "0x4371e7ec29bbb60872e15c5123c3cac948967eb7",
+          "0xcd8fd10d64160136972fdafb0f6b017e199b056e": "0xa0b6ed69e191a820e53523301fbd13ffa3ff5b58",
+          "0x4ea71943cfc50e5083997e8382af0a112d917636": "0xa34195fe56b71a8993f4b90008217bd420ab32bd",
+          "0xa658aba603d2399908a964d2267bb4d31a656896": "0x7552b3764b5e34a4d15565836885daa50c35ab85",
+          "0xa3a9f8d1e7c417d29e768b7af4f2484bbd60df52": "0x43a876bc4599eb19a06cf6e2628190d86ae10844",
+          "0x73680c77cc77b1b10ee862d61241646a8359b3b2": "0x85c6b4e92fc64fdcbf0434aca6cc9b3d8404bc9e"
+        }
       }
     }
   },
@@ -55,37 +63,27 @@
         "intent": "Execute with a role",
         "fields": [
           {
-            "path": "operation",
-            "label": "Operation",
-            "format": "enum",
-            "params": {
-              "$ref": "$.metadata.enums.operation"
-            }
-          },
-          {
-            "path": "to",
-            "label": "To",
-            "format": "addressName"
-          },
-          {
-            "path": "value",
-            "label": "Value",
-            "format": "amount"
-          },
-          {
-            "path": "data",
-            "label": "Transaction",
-            "format": "calldata",
-            "params": {
-              "calleePath": "to",
-              "amountPath": "value",
-              "operation": {
-                "expression": "operation",
-                "cases": {
-                  "0x00": "CALL",
-                  "0x01": "DELEGATECALL"
+            "label": "Safe",
+            "interaction": {
+              "callee": {
+                "map": "$.metadata.maps.safes",
+                "keyPath": "@.to"
+              },
+              "signature": "execTransactionFromModule(address,uint256,bytes,uint8)",
+              "args": [
+                {
+                  "path": "to"
+                },
+                {
+                  "path": "value"
+                },
+                {
+                  "path": "data"
+                },
+                {
+                  "path": "operation"
                 }
-              }
+              ]
             }
           },
           {

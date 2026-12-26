@@ -23,30 +23,48 @@ export interface CorpusTx {
   data: string;
 }
 
-export const descriptors: Descriptor[] = readdirSync(join(here, "descriptors"))
-  .filter((f) => f.endsWith(".json"))
-  .map((f) =>
-    JSON.parse(readFileSync(join(here, "descriptors", f), "utf8") as string),
-  );
+/**
+ * `list` with the descriptor of `implementation` also bound to `account`. A
+ * wallet finds the implementation in the code or the storage of the account.
+ */
+export function withAccount(
+  list: Descriptor[],
+  account: string,
+  implementation: string,
+): Descriptor[] {
+  return list.map((d) => {
+    const deployments = d.context?.contract?.deployments ?? [];
+    const chainId = deployments.find(
+      (x) => x.address?.toLowerCase() === implementation.toLowerCase(),
+    )?.chainId;
+    if (chainId === undefined) return d;
+    const bound = [...deployments, { chainId, address: account }];
+    return { ...d, context: { contract: { deployments: bound } } };
+  });
+}
 
-/** Every Safe is its own proxy: bind the Safe descriptor to the one called. */
+/** The accounts of the fixtures and the implementation that each one runs. */
+const accounts: Record<string, string> = JSON.parse(
+  readFileSync(join(here, "fixtures", "accounts.json"), "utf8"),
+);
+
+const SAFE = "0x41675C099F32341bf84BFc5382aF534df5C7461a";
+
+export const descriptors: Descriptor[] = Object.entries(accounts).reduce(
+  (list, [account, implementation]) =>
+    withAccount(list, account, implementation),
+  readdirSync(join(here, "descriptors"))
+    .filter((f) => f.endsWith(".json"))
+    .map(
+      (f) =>
+        JSON.parse(
+          readFileSync(join(here, "descriptors", f), "utf8"),
+        ) as Descriptor,
+    ),
+);
+
 function descriptorsFor(tx: CorpusTx): Descriptor[] {
-  if (!isSafeTx(tx)) return descriptors;
-  return descriptors.map((d) =>
-    d.context?.contract && d.metadata?.contractName === "Safe"
-      ? {
-          ...d,
-          context: {
-            contract: {
-              deployments: [
-                ...(d.context.contract.deployments ?? []),
-                { chainId: tx.chainId, address: tx.to },
-              ],
-            },
-          },
-        }
-      : d,
-  );
+  return isSafeTx(tx) ? withAccount(descriptors, tx.to, SAFE) : descriptors;
 }
 
 export function formatTx(

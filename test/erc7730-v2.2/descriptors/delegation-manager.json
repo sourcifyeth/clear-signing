@@ -13,13 +13,7 @@
   },
   "metadata": {
     "owner": "MetaMask",
-    "contractName": "DelegationManager",
-    "enums": {
-      "execType": {
-        "0": "Revert everything",
-        "1": "Continue"
-      }
-    }
+    "contractName": "DelegationManager"
   },
   "display": {
     "formats": {
@@ -31,133 +25,52 @@
             "label": "Execution {index}",
             "fields": [
               {
-                "path": "modes.[].[1:2]",
-                "label": "If it fails",
-                "format": "enum",
-                "params": {
-                  "$ref": "$.metadata.enums.execType"
-                }
-              },
-              {
-                "path": "executionCallDatas.[]",
-                "label": "Call",
-                "switch": {
-                  "expression": "modes.[].[0:1]",
-                  "cases": {
-                    "0x00": {
-                      "format": "customEncoding",
-                      "params": {
-                        "type": "object",
-                        "entries": [
-                          {
-                            "name": "target",
-                            "label": "Target",
-                            "format": "addressName",
-                            "schema": {
-                              "type": "packed_address",
-                              "length": 20
-                            }
-                          },
-                          {
-                            "name": "value",
-                            "label": "Value",
-                            "format": "amount",
-                            "schema": {
-                              "type": "packed_uint",
-                              "length": 32
-                            }
-                          },
-                          {
-                            "name": "callData",
-                            "label": "Call",
-                            "format": "calldata",
-                            "schema": {
-                              "type": "packed_bytes",
-                              "toEnd": true
-                            },
-                            "params": {
-                              "calleePath": "~.target",
-                              "amountPath": "~.value"
-                            }
-                          }
-                        ]
-                      }
-                    },
-                    "0x01": {
-                      "(address target,uint256 value,bytes callData)[]": {
-                        "intent": "Batch",
-                        "fields": [
-                          {
-                            "path": "~.[]",
-                            "fields": [
-                              {
-                                "path": "target",
-                                "label": "Target",
-                                "format": "addressName"
-                              },
-                              {
-                                "path": "value",
-                                "label": "Value",
-                                "format": "amount"
-                              },
-                              {
-                                "path": "callData",
-                                "label": "Call",
-                                "format": "calldata",
-                                "params": {
-                                  "calleePath": "target",
-                                  "amountPath": "value"
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    },
-                    "0xff": {
-                      "format": "customEncoding",
-                      "params": {
-                        "type": "object",
-                        "entries": [
-                          {
-                            "name": "target",
-                            "label": "Target",
-                            "format": "addressName",
-                            "schema": {
-                              "type": "packed_address",
-                              "length": 20
-                            }
-                          },
-                          {
-                            "name": "callData",
-                            "label": "Call",
-                            "format": "calldata",
-                            "schema": {
-                              "type": "packed_bytes",
-                              "toEnd": true
-                            },
-                            "params": {
-                              "calleePath": "~.target",
-                              "operation": "DELEGATECALL"
-                            }
-                          }
-                        ]
-                      }
-                    },
-                    "$default": "reject"
-                  }
-                }
-              },
-              {
                 "path": "permissionContexts.[]",
                 "label": "Authority",
                 "switch": {
-                  "expression": "permissionContexts.[].[31:32]",
+                  "expression": "permissionContexts.[].[0:64]",
                   "cases": {
+                    "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000": {
+                      "((address delegate,address delegator,bytes32 authority,(address enforcer,bytes terms,bytes args)[] caveats,uint256 salt,bytes signature)[] chain)": {
+                        "intent": "Your own account",
+                        "fields": [
+                          {
+                            "label": "Account",
+                            "interaction": {
+                              "calleePath": "@.from",
+                              "signature": "executeFromExecutor(bytes32,bytes)",
+                              "args": [
+                                {
+                                  "path": "#.modes.[]"
+                                },
+                                {
+                                  "path": "#.executionCallDatas.[]"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    },
                     "$default": {
                       "((address delegate,address delegator,bytes32 authority,(address enforcer,bytes terms,bytes args)[] caveats,uint256 salt,bytes signature)[] chain)": {
                         "intent": "Delegation chain",
                         "fields": [
+                          {
+                            "label": "Account",
+                            "interaction": {
+                              "calleePath": "~.chain.[-1].delegator",
+                              "signature": "executeFromExecutor(bytes32,bytes)",
+                              "args": [
+                                {
+                                  "path": "#.modes.[]"
+                                },
+                                {
+                                  "path": "#.executionCallDatas.[]"
+                                }
+                              ]
+                            }
+                          },
                           {
                             "path": "~.chain.[]",
                             "fields": [

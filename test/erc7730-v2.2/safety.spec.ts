@@ -1,12 +1,13 @@
 /** What a signer must not be able to miss in a Safe batch or a delegation. */
 import { describe, expect, it } from "vitest";
-import { descriptors, problems } from "./corpus.js";
+import { descriptors, problems, withAccount } from "./corpus.js";
 import {
   A,
   abi,
   B,
   call,
   codes,
+  descriptor,
   formatWith,
   packed,
   rows,
@@ -113,50 +114,142 @@ describe("MultiSend", () => {
 });
 
 describe("DelegationManager", () => {
-  const redeem = (mode: string, execution: string) =>
-    formatWith(descriptors, {
+  const DELEGATOR = "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B";
+  const TARGET = "0x" + "33".repeat(20);
+  const DELEGATIONS =
+    "(address delegate,address delegator,bytes32 authority,(address enforcer,bytes terms,bytes args)[] caveats,uint256 salt,bytes signature)[] chain";
+  // `A` and `B` run MetaMask's account code. The target shows who calls it.
+  const known = [
+    ...withAccount(withAccount(descriptors, A, DELEGATOR), B, DELEGATOR),
+    descriptor(TARGET, {
+      "ping()": {
+        intent: "Ping",
+        fields: [{ path: "@.from", label: "Caller", format: "raw" }],
+      },
+    }),
+  ];
+
+  /** One execution for each chain. A chain lists its delegators. */
+  const redeem = (
+    chains: string[][],
+    execution = packed(TARGET, uint(0, 32), call("ping()", {})),
+    mode = "0x00",
+    list = known,
+  ) =>
+    formatWith(list, {
       to: DELEGATION,
       from: B,
       data: call(
         "redeemDelegations(bytes[] permissionContexts,bytes32[] modes,bytes[] executionCallDatas)",
         {
-          permissionContexts: [
-            abi(
-              "(address delegate,address delegator,bytes32 authority,(address enforcer,bytes terms,bytes args)[] caveats,uint256 salt,bytes signature)[] chain",
-              {
-                chain: [
-                  {
-                    delegate: B,
-                    delegator: A,
-                    authority: "0x" + "ff".repeat(32),
-                    caveats: [],
-                    salt: 1,
-                    signature: "0x",
-                  },
-                ],
-              },
-            ),
-          ],
-          modes: [mode.padEnd(66, "0")],
-          executionCallDatas: [execution],
+          permissionContexts: chains.map((delegators) =>
+            abi(DELEGATIONS, {
+              chain: delegators.map((delegator, i) => ({
+                delegate: B,
+                delegator,
+                authority: "0x" + "ff".repeat(32),
+                // Caveats move the next delegation in the encoding.
+                caveats: Array(i + 1).fill({
+                  enforcer: DELEGATION,
+                  terms: "0x12",
+                  args: "0x",
+                }),
+                salt: 1,
+                signature: "0x",
+              })),
+            }),
+          ),
+          modes: chains.map(() => mode.padEnd(66, "0")),
+          executionCallDatas: chains.map(() => execution),
         },
       ),
     });
+  const callers = (model: Parameters<typeof rows>[0]) =>
+    lines(model).filter((r) => r.startsWith("Caller"));
 
-  it("shows a delegatecall execution as one", async () => {
-    const model = await redeem("0xff", packed(A, "0x12345678"));
-    // The target has no descriptor that allows it.
-    expect(problems(model)).toEqual(["field Call: UNDESCRIBED_DELEGATECALL"]);
-    expect(lines(model)).toContain("<DELEGATECALL>");
+  it("names the account as the caller of the target", async () => {
+    const model = await redeem([[A]]);
+    expect(problems(model)).toEqual([]);
+    expect(callers(model)).toEqual([`Caller: ${A}`]);
   });
 
-  it("rejects a static call type", async () => {
-    const model = await redeem("0xfe", packed(A, "0x12345678"));
-    expect(codes(model)).toEqual(["REJECTED_BY_DESCRIPTOR"]);
+  it("takes the last delegator of each chain", async () => {
+    const model = await redeem([[B, A], [B]]);
+    expect(problems(model)).toEqual([]);
+    expect(callers(model)).toEqual([`Caller: ${A}`, `Caller: ${B}`]);
   });
+
+  it("uses the sender's own account without a delegation", async () => {
+    const model = await redeem([[]]);
+    expect(problems(model)).toEqual([]);
+    expect(callers(model)).toEqual([`Caller: ${B}`]);
+  });
+
+  it("names the account as the caller of every call in a batch", async () => {
+    const one = { target: TARGET, value: 0, callData: call("ping()", {}) };
+    const batch = abi(
+      "(address target,uint256 value,bytes callData)[] executions",
+      { executions: [one, one] },
+    );
+    const model = await redeem([[A]], batch, "0x01");
+    expect(problems(model)).toEqual([]);
+    expect(callers(model)).toEqual([`Caller: ${A}`, `Caller: ${A}`]);
+  });
+
+  it("shows the account but no calls if its code is not known", async () => {
+    const model = await redeem([[A]], undefined, undefined, descriptors);
+    expect(lines(model)).toContain("!NO_DESCRIPTOR");
+    expect(lines(model)).toContain(`Granted by: ${A}`);
+    expect(callers(model)).toEqual([]);
+  });
+
+  it.each(["0xff", "0xfe"])(
+    "rejects the call type %s, which the account reverts on",
+    async (mode) => {
+      const model = await redeem([[A]], packed(TARGET, "0x12345678"), mode);
+      expect(lines(model)).toContain("!REJECTED_BY_DESCRIPTOR");
+    },
+  );
 
   it("shows a try-mode execution as one that may continue", async () => {
-    const model = await redeem("0x0001", packed(A, uint(0, 32)));
+    const model = await redeem([[A]], undefined, "0x0001");
     expect(lines(model)).toContain("If it fails: Continue");
+  });
+});
+
+describe("Zodiac Roles", () => {
+  const MODULE = "0x4805a4608449a14d76fb3ab55ed9190155cdc0cb";
+  const ITS_SAFE = "0x5a209E1DdA43cD42A0867B14C740b14Fe4C1068b";
+  const target = descriptor(A, {
+    "ping()": {
+      intent: "Ping",
+      fields: [{ path: "@.from", label: "Caller", format: "raw" }],
+    },
+  });
+  const run = (to: string, data: string, operation: number) =>
+    formatWith([...descriptors, target], {
+      to: MODULE,
+      from: B,
+      data: call(
+        "execTransactionWithRole(address to,uint256 value,bytes data,uint8 operation,bytes32 roleKey,bool shouldRevert)",
+        {
+          to,
+          value: 0,
+          data,
+          operation,
+          roleKey: "0x" + "00".repeat(32),
+          shouldRevert: true,
+        },
+      ),
+    });
+  const ping = call("ping()", {});
+
+  it.each([
+    ["a call", A, ping, 0],
+    ["a delegatecalled batch", MULTISEND, multiSend(entry(0, A, 0, ping)), 1],
+  ])("names the Safe as the caller in %s", async (_name, to, data, op) => {
+    const model = await run(to, data, op);
+    expect(problems(model)).toEqual([]);
+    expect(lines(model)).toContain(`Caller: ${ITS_SAFE}`);
   });
 });

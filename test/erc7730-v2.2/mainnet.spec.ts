@@ -21,12 +21,15 @@ const byHash = (prefix: string) =>
   expect.unreachable(`no fixture ${prefix}`);
 
 describe("mainnet transactions", () => {
-  it("cover every descriptor", () => {
-    const called = new Set(
-      txs.map((t) =>
-        isSafeTx(t) ? "0x" + t.data.slice(34, 74) : t.to.toLowerCase(),
-      ),
-    );
+  it("cover every descriptor", async () => {
+    // The contracts called by the transactions and by the calls inside them.
+    const called = new Set(txs.map((t) => t.to.toLowerCase()));
+    for (const tx of txs) {
+      const model = JSON.stringify(await formatTx(tx));
+      for (const [, callee] of model.matchAll(/"callee":"(0x\w{40})"/g)) {
+        called.add(callee.toLowerCase());
+      }
+    }
     for (const d of descriptors) {
       const name = String(d.metadata?.contractName);
       if (name === "Safe") continue;

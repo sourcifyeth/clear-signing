@@ -14,6 +14,10 @@
         },
         {
           "chainId": 1,
+          "address": "0xfb1bffC9d739B8D520DaF37dF666da4C687191EA"
+        },
+        {
+          "chainId": 1,
           "address": "0x41675C099F32341bf84BFc5382aF534df5C7461a"
         },
         {
@@ -102,6 +106,45 @@
             "format": "addressName",
             "visible": {
               "ifNotIn": ["0x0000000000000000000000000000000000000000"]
+            }
+          }
+        ]
+      },
+      "execTransactionFromModule(address to,uint256 value,bytes data,uint8 operation)": {
+        "intent": "Execute from a module",
+        "fields": [
+          {
+            "path": "operation",
+            "label": "Operation",
+            "format": "enum",
+            "params": {
+              "$ref": "$.metadata.enums.operation"
+            }
+          },
+          {
+            "path": "to",
+            "label": "To",
+            "format": "addressName"
+          },
+          {
+            "path": "value",
+            "label": "Value",
+            "format": "amount"
+          },
+          {
+            "path": "data",
+            "label": "Transaction",
+            "format": "calldata",
+            "params": {
+              "calleePath": "to",
+              "amountPath": "value",
+              "operation": {
+                "expression": "operation",
+                "cases": {
+                  "0x00": "CALL",
+                  "0x01": "DELEGATECALL"
+                }
+              }
             }
           }
         ]

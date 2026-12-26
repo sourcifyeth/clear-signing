@@ -819,26 +819,20 @@ write("metarouter.json", "Dromos", "Metarouter",
 
 # ---- MetaMask DelegationManager ---------------------------------------------
 
-def execution(operation=None):
-    params = {"calleePath": "~.target"}
-    entries = [{"name": "target", "label": "Target", "format": "addressName",
-                "schema": {"type": "packed_address", "length": 20}}]
-    if operation:
-        params["operation"] = operation
-    else:
-        params["amountPath"] = "~.value"
-        entries.append({"name": "value", "label": "Value", "format": "amount",
-                        "schema": {"type": "packed_uint", "length": 32}})
-    entries.append({"name": "callData", "label": "Call", "format": "calldata",
-                    "schema": {"type": "packed_bytes", "toEnd": True},
-                    "params": params})
-    return {"format": "customEncoding",
-            "params": {"type": "object", "entries": entries}}
+# DelegationManager asks the account that granted the permission to make the
+# calls: the delegator of the last delegation. Without a delegation, that is the
+# sender.
+def account_call(callee):
+    return {"label": "Account", "interaction": {
+        "calleePath": callee,
+        "signature": "executeFromExecutor(bytes32,bytes)",
+        "args": [{"path": "#.modes.[]"}, {"path": "#.executionCallDatas.[]"}]}}
 
 
 delegations = ("((address delegate,address delegator,bytes32 authority,"
                "(address enforcer,bytes terms,bytes args)[] caveats,uint256 salt,"
                "bytes signature)[] chain)")
+NO_DELEGATIONS = "0x" + "20".zfill(64) + "0" * 64
 write("delegation-manager.json", "MetaMask", "DelegationManager",
       ["0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3"], {
           "redeemDelegations(bytes[] permissionContexts,bytes32[] modes,"
@@ -846,30 +840,49 @@ write("delegation-manager.json", "MetaMask", "DelegationManager",
               "intent": "Redeem delegated permissions",
               "fields": [{"iteration": "bundled", "label": "Execution {index}",
                           "fields": [
-                  field("modes.[].[1:2]", "If it fails", "enum",
-                        {"$ref": "$.metadata.enums.execType"}),
-                  switch("executionCallDatas.[]", "Call",
-                         "modes.[].[0:1]", {
-                             "0x00": execution(),
-                             "0x01": {"(address target,uint256 value,bytes callData)[]": {
-                                 "intent": "Batch", "fields": [
-                                     {"path": "~.[]", "fields": [
-                                         address("target", "Target"),
-                                         field("value", "Value", "amount"),
-                                         field("callData", "Call", "calldata",
-                                               {"calleePath": "target",
-                                                "amountPath": "value"})]}]}},
-                             "0xff": execution("DELEGATECALL"),
-                             "$default": "reject"}),
                   switch("permissionContexts.[]", "Authority",
-                         "permissionContexts.[].[31:32]", {
+                         "permissionContexts.[].[0:64]", {
+                             NO_DELEGATIONS: tup(delegations, "Your own account", [
+                                 account_call("@.from")]),
                              "$default": tup(delegations, "Delegation chain", [
+                                 account_call("~.chain.[-1].delegator"),
                                  {"path": "~.chain.[]", "fields": [
                                      address("delegator", "Granted by"),
                                      address("delegate", "Granted to")]},
                                  field("~.chain.[].caveats.[].enforcer",
                                        "Restriction", "addressName")])}),
               ]}]},
+      })
+
+# The implementation that accounts run through EIP-7702.
+execution = {"format": "customEncoding", "params": {"type": "object", "entries": [
+    {"name": "target", "label": "Target", "format": "addressName",
+     "schema": {"type": "packed_address", "length": 20}},
+    {"name": "value", "label": "Value", "format": "amount",
+     "schema": {"type": "packed_uint", "length": 32}},
+    {"name": "callData", "label": "Call", "format": "calldata",
+     "schema": {"type": "packed_bytes", "toEnd": True},
+     "params": {"calleePath": "~.target", "amountPath": "~.value"}}]}}
+write("eip7702-stateless-delegator.json", "MetaMask", "EIP7702StatelessDeleGator",
+      ["0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B"], {
+          "executeFromExecutor(bytes32 mode,bytes executionCalldata)": {
+              "intent": "Execute from the account",
+              "fields": [
+                  field("mode.[1:2]", "If it fails", "enum",
+                        {"$ref": "$.metadata.enums.execType"}),
+                  switch("executionCalldata", "Call", "mode.[0:1]", {
+                      "0x00": execution,
+                      "0x01": {"(address target,uint256 value,bytes callData)[]": {
+                          "intent": "Batch", "fields": [
+                              {"path": "~.[]", "fields": [
+                                  address("target", "Target"),
+                                  field("value", "Value", "amount"),
+                                  field("callData", "Call", "calldata",
+                                        {"calleePath": "target",
+                                         "amountPath": "value"})]}]}},
+                      # The account reverts on any other type of call.
+                      "$default": "reject"}),
+              ]},
       }, {"enums": {"execType": {"0": "Revert everything", "1": "Continue"}}})
 
 
@@ -877,9 +890,18 @@ write("delegation-manager.json", "MetaMask", "DelegationManager",
 
 OPERATION = {"expression": "operation",
              "cases": {"0x00": "CALL", "0x01": "DELEGATECALL"}}
+safe_call = [
+    field("operation", "Operation", "enum",
+          {"$ref": "$.metadata.enums.operation"}),
+    address("to", "To"),
+    field("value", "Value", "amount"),
+    field("data", "Transaction", "calldata", {
+        "calleePath": "to", "amountPath": "value", "operation": OPERATION}),
+]
 write("safe.json", "Safe", "Safe", [
     "0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552",  # 1.3.0
     "0x3E5c63644E683549055b9Be8653de26E0B4CD36E",  # 1.3.0 L2
+    "0xfb1bffC9d739B8D520DaF37dF666da4C687191EA",  # 1.3.0 L2 eip155
     "0x41675C099F32341bf84BFc5382aF534df5C7461a",  # 1.4.1
     "0x29fcB43b46531BcA003ddC8FCB67FFE91900C762",  # 1.4.1 L2
     "0xFf51A5898e281Db6DfC7855790607438dF2ca44b",  # 1.5.0
@@ -890,13 +912,7 @@ write("safe.json", "Safe", "Safe", [
     "address refundReceiver,bytes signatures)": {
         "intent": "Execute Safe transaction",
         "fields": [
-            field("operation", "Operation", "enum",
-                  {"$ref": "$.metadata.enums.operation"}),
-            address("to", "To"),
-            field("value", "Value", "amount"),
-            field("data", "Transaction", "calldata", {
-                "calleePath": "to", "amountPath": "value",
-                "operation": OPERATION}),
+            *safe_call,
             field("gasPrice", "Refund gas price", "raw",
                   visible={"ifNotIn": [0]}),
             field("gasToken", "Refund token", "addressName",
@@ -904,6 +920,9 @@ write("safe.json", "Safe", "Safe", [
             field("refundReceiver", "Refund to", "addressName",
                   visible={"ifNotIn": [ZERO]}),
         ]},
+    # A module asks the Safe to make a call.
+    "execTransactionFromModule(address to,uint256 value,bytes data,"
+    "uint8 operation)": {"intent": "Execute from a module", "fields": safe_call},
 }, {"enums": {"operation": {"0": "Call", "1": "Delegate call"}}})
 
 
@@ -1149,31 +1168,39 @@ write("swap-proxy.json", "Uniswap", "SwapProxy",
 
 # ---- Zodiac Roles -----------------------------------------------------------
 
-# The call is made by the Safe the module is attached to, which the calldata
-# does not name.
-write("zodiac-roles.json", "Gnosis Guild", "Roles", [
-    "0x4805a4608449a14d76fb3ab55ed9190155cdc0cb",
-    "0x6d403019acdc3b1fbad428ebc93b779a28a4a968",
-    "0xbdba16ee8600a5af27eec88e00abed7eb09413ab",
-    "0xcd8fd10d64160136972fdafb0f6b017e199b056e",
-    "0x4ea71943cfc50e5083997e8382af0a112d917636",
-    "0xa658aba603d2399908a964d2267bb4d31a656896",
-    "0xa3a9f8d1e7c417d29e768b7af4f2484bbd60df52",
-    "0x73680c77cc77b1b10ee862d61241646a8359b3b2",
-], {
+# Each module and the Safe that it asks to make the call. The calldata does not
+# name the Safe. The owner of a module can change it with `setTarget`.
+SAFE_OF = {
+    "0x4805a4608449a14d76fb3ab55ed9190155cdc0cb":
+        "0x5a209e1dda43cd42a0867b14c740b14fe4c1068b",
+    "0x6d403019acdc3b1fbad428ebc93b779a28a4a968":
+        "0x5a4dd5e21729cdd49faa8e059e3b9ba5bc4753c1",
+    "0xbdba16ee8600a5af27eec88e00abed7eb09413ab":
+        "0x4371e7ec29bbb60872e15c5123c3cac948967eb7",
+    "0xcd8fd10d64160136972fdafb0f6b017e199b056e":
+        "0xa0b6ed69e191a820e53523301fbd13ffa3ff5b58",
+    "0x4ea71943cfc50e5083997e8382af0a112d917636":
+        "0xa34195fe56b71a8993f4b90008217bd420ab32bd",
+    "0xa658aba603d2399908a964d2267bb4d31a656896":
+        "0x7552b3764b5e34a4d15565836885daa50c35ab85",
+    "0xa3a9f8d1e7c417d29e768b7af4f2484bbd60df52":
+        "0x43a876bc4599eb19a06cf6e2628190d86ae10844",
+    "0x73680c77cc77b1b10ee862d61241646a8359b3b2":
+        "0x85c6b4e92fc64fdcbf0434aca6cc9b3d8404bc9e",
+}
+write("zodiac-roles.json", "Gnosis Guild", "Roles", list(SAFE_OF), {
     "execTransactionWithRole(address to,uint256 value,bytes data,uint8 operation,bytes32 roleKey,bool shouldRevert)": {
         "intent": "Execute with a role",
         "fields": [
-            field("operation", "Operation", "enum",
-                  {"$ref": "$.metadata.enums.operation"}),
-            address("to", "To"),
-            field("value", "Value", "amount"),
-            field("data", "Transaction", "calldata", {
-                "calleePath": "to", "amountPath": "value",
-                "operation": OPERATION}),
+            {"label": "Safe", "interaction": {
+                "callee": {"map": "$.metadata.maps.safes", "keyPath": "@.to"},
+                "signature":
+                    "execTransactionFromModule(address,uint256,bytes,uint8)",
+                "args": [{"path": "to"}, {"path": "value"}, {"path": "data"},
+                         {"path": "operation"}]}},
             field("roleKey", "Role"),
             field("shouldRevert", "Revert if the call fails"),
-        ]}}, {"enums": {"operation": {"0": "Call", "1": "Delegate call"}}})
+        ]}}, {"maps": {"safes": {"values": SAFE_OF}}})
 
 
 # ---- Seaport ----------------------------------------------------------------
