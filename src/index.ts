@@ -80,14 +80,18 @@ export async function format(
   tx: Transaction,
   opts?: FormatOptions,
 ): Promise<DisplayModel> {
-  return formatCall(tx, opts, tx.to);
+  return formatCall(tx, opts, tx.to, tx.from ?? null);
 }
 
-/** `codeAddress` is the callee of a delegatecall, else `tx.to`. */
+/**
+ * `codeAddress` is the callee of a delegatecall, else `tx.to`. `sender` is the
+ * account that sends the transaction or signs the message, null if not known.
+ */
 async function formatCall(
   tx: Transaction,
   opts: FormatOptions | undefined,
   codeAddress: string,
+  sender: string | null,
 ): Promise<DisplayModel> {
   try {
     let descriptor: Descriptor;
@@ -126,7 +130,7 @@ async function formatCall(
     }
 
     const formatEmbeddedCalldata: FormatCalldata = (innerTx, innerCode) =>
-      formatCall(innerTx, opts, innerCode ?? innerTx.to);
+      formatCall(innerTx, opts, innerCode ?? innerTx.to, sender);
 
     return await formatCalldata(
       tx,
@@ -134,6 +138,7 @@ async function formatCall(
       opts?.externalDataProvider,
       formatEmbeddedCalldata,
       codeAddress,
+      sender,
     );
   } catch (error) {
     return { warnings: [unexpectedErrorWarning(error)] };
@@ -279,7 +284,12 @@ export async function formatTypedData(
     }
 
     const formatEmbeddedCalldata: FormatCalldata = (innerTx, innerCode) =>
-      formatCall(innerTx, opts, innerCode ?? innerTx.to);
+      formatCall(
+        innerTx,
+        opts,
+        innerCode ?? innerTx.to,
+        typedData.account ?? null,
+      );
 
     return await formatEip712(
       typedData,

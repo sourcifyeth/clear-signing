@@ -1583,7 +1583,6 @@ describe("calldata format", () => {
       chainId: 1,
       to: calleeAddr,
       data: "0xdeadbeef",
-      value: 0n,
     });
   });
 

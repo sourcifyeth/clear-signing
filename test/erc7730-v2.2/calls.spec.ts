@@ -151,6 +151,7 @@ describe("interaction", () => {
                 calleePath: "who",
                 signature: "grant(address,uint256)",
                 args: [{ path: "@.from" }, { value: 1 }],
+                amount: "0",
               },
             },
           },

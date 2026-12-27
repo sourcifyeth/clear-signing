@@ -115,7 +115,7 @@ describe.each(GROUPS)("a field of the group '%s'", (path) => {
     ["value", "to", "Three", A],
     ["#.value", "#.to", "Nine", B],
   ])("has the switch %s", async (expression, spenderPath, label, from) => {
-    const params = { callee: A, spenderPath };
+    const params = { callee: A, spenderPath, amount: "0" };
     const cases = {
       "0x03": { label: "Three", format: "calldata", params },
       "0x09": { label: "Nine", format: "calldata", params },

@@ -55,6 +55,7 @@ export async function formatCalldata(
   externalDataProvider?: ExternalDataProvider,
   formatEmbeddedCalldata?: FormatCalldata,
   codeAddress: string = tx.to,
+  sender: string | null = tx.from ?? null,
 ): Promise<DisplayModel> {
   const fallback = descriptor.display?.formats?.["$fallback"];
   let parsed = parseCalldataHex(tx.data);
@@ -143,6 +144,8 @@ export async function formatCalldata(
     return key === undefined ? 0 : arrayLength(store, key);
   };
   const engine = createEngine(store, base);
+  engine.callerIsNotSender =
+    (tx.from ?? null)?.toLowerCase() !== sender?.toLowerCase();
 
   let format: DescriptorFormatSpec;
   try {

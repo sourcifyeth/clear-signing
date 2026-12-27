@@ -84,6 +84,8 @@ export interface Engine {
   inlineKeys: Set<string>;
   /** Counter giving each decoded switch case its own key. */
   cases: number;
+  /** In a nested call, `@.from` can be a contract. */
+  callerIsNotSender?: boolean;
 }
 
 export function createEngine(
@@ -467,10 +469,13 @@ export async function processSingleField(
   // Convert bytes-slice to a typed ArgumentValue based on the field format,
   // and coerce uint/int → address when the format expects an address (some
   // descriptors store addresses in uint256 slots, e.g. 1inch's `Address` type).
+  const slice =
+    resolvedValue.type === "bytes-slice" ||
+    (ctx.coerce && resolvedValue.type === "bytes")
+      ? { type: "bytes-slice" as const, bytes: resolvedValue.bytes }
+      : undefined;
   let argValue: ArgumentValue = coerceResolvedValue(
-    ctx.coerce && resolvedValue.type === "bytes"
-      ? { type: "bytes-slice", bytes: resolvedValue.bytes }
-      : resolvedValue,
+    slice ?? resolvedValue,
     format,
   );
 
@@ -525,6 +530,10 @@ export async function processSingleField(
       ctx.metadata,
       ctx.externalDataProvider,
       ctx.formatEmbeddedCalldata,
+      {
+        ...(slice && !merged.encryption && { slice: slice.bytes }),
+        callerIsNotSender: ctx.engine?.callerIsNotSender,
+      },
     );
   }
 
@@ -556,10 +565,6 @@ export async function processSingleField(
     if (indexMatch) {
       separator = merged.separator.replace("{index}", indexMatch[1]);
     }
-  }
-
-  if (format === "enum" && fieldWarning) {
-    invalidForInput(`No enum entry for the value of '${merged.path}'`);
   }
 
   const displayField: DisplayField = {

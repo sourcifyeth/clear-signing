@@ -67,10 +67,36 @@ describe("container values in a nested call", () => {
     ]);
   });
 
-  it("has no value unless the field names one, and a spender wins", async () => {
-    const out = rows(await run([caller({ spenderPath: "@.from" }), callee()]));
+  it("takes the caller from a spender", async () => {
+    const params = { spenderPath: "@.from", amount: "0" };
+    const out = rows(await run([caller(params), callee()]));
     expect(out).toContain("  @.value: 0");
     expect(out).toContain(`  @.from: ${B}`);
+  });
+
+  it("has no value unless the field names one", async () => {
+    const call = {
+      format: undefined,
+      params: undefined,
+      path: undefined,
+      interaction: { calleePath: "to", signature: "ping()", args: [] },
+    };
+    for (const d of [caller({}), caller({}, call)]) {
+      const out = rows(await run([d, callee()]));
+      expect(out).toContain("  !CONTAINER_MISSING_REQUIRED_PATH");
+    }
+  });
+
+  it("shows empty calldata as such, with the callee", async () => {
+    const model = await run(
+      [caller({ amountPath: "value" }), callee()],
+      A,
+      "0x",
+    );
+    expect(rows(model)[0]).toBe("Call: 0x");
+    expect(model.fields?.[0]).toMatchObject({
+      embeddedCalldata: { callee: A, display: { warnings: [{}] } },
+    });
   });
 
   it("are unchanged in a DELEGATECALL", async () => {
@@ -367,5 +393,54 @@ describe("a param of a nested call", () => {
     ]);
     expect(rows(model)).toContain("  @.value: 7");
     expect(rows(model)).toContain(`  @.from: ${B}`);
+  });
+});
+
+describe("`senderAddress` in a nested call", () => {
+  const ME = "0x" + "00".repeat(19) + "01";
+  const owner = {
+    path: "@.to",
+    label: "Owner",
+    format: "addressName",
+    params: { senderAddress: "@.to" },
+  };
+  const target = callee({ fields: [owner] });
+
+  it("does not call a contract the sender", async () => {
+    const model = await run([caller({}), target]);
+    expect(rows(model)).toContain(`  Owner: ${CONTRACT}`);
+    expect(JSON.stringify(model)).not.toContain('"Sender"');
+  });
+
+  it("names the contract", async () => {
+    const resolveLocalName = async (address: string) =>
+      address === CONTRACT.toLowerCase()
+        ? { name: "Router", typeMatch: true }
+        : null;
+    const model = await formatWith(
+      [caller({}), target],
+      { data: call(SIG, { to: A, value: 3n, data: PING }), from: B },
+      { resolveLocalName },
+    );
+    expect(rows(model)).toContain("  Owner: Router");
+  });
+
+  it("still shows the account that sends the transaction", async () => {
+    const model = await run([caller({ spenderPath: "@.from" }), target]);
+    expect(rows(model)).toContain("  Owner: Sender");
+  });
+
+  it("does not change a transaction without nested calls", async () => {
+    const d = descriptor(A, {
+      "f(address to)": {
+        intent: "F",
+        fields: [{ ...owner, path: "to", params: { senderAddress: ME } }],
+      },
+    });
+    const data = call("f(address to)", { to: ME });
+    for (const from of [B, undefined]) {
+      const model = await formatWith([d], { to: A, data, from });
+      expect(rows(model)).toEqual(["Owner: Sender"]);
+    }
   });
 });

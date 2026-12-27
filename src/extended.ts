@@ -582,8 +582,10 @@ export async function renderInteraction(
       : requireValue(spec.amountPath, ctx);
   const amount = atPath
     ? atPath.type === "uint" && atPath.value
-    : parseAmount(spec.amount ?? 0);
-  if (typeof amount !== "bigint") {
+    : spec.amount === undefined
+      ? undefined
+      : (parseAmount(spec.amount) ?? false);
+  if (amount === false) {
     invalidDescriptor("interaction amount must be an unsigned integer");
   }
   if (spec.spender !== undefined && !isAddressString(String(spec.spender))) {

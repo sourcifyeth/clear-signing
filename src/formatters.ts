@@ -46,6 +46,14 @@ export type RenderFieldResult = {
   rawAddress?: string;
 };
 
+/** What a format has to know about a value besides the value itself. */
+export interface ValueSource {
+  /** The bytes of a slice that was read as another type. */
+  slice?: Uint8Array;
+  /** `@.from` is not the account that sends the transaction. */
+  callerIsNotSender?: boolean;
+}
+
 /**
  * Unified field renderer for both calldata and EIP-712 typed data.
  *
@@ -61,6 +69,7 @@ export async function renderField(
   metadata: DescriptorMetadata | undefined,
   externalDataProvider?: ExternalDataProvider,
   formatEmbeddedCalldata?: FormatCalldata,
+  source: ValueSource = {},
 ): Promise<RenderFieldResult> {
   switch (format) {
     case "raw":
@@ -96,7 +105,7 @@ export async function renderField(
     case "unit":
       return formatUnit(value, fieldOptions, metadata);
     case "enum":
-      return formatEnum(fieldOptions, value, metadata);
+      return formatEnum(fieldOptions, value, metadata, source.slice);
     case "chainId":
       return await formatChainId(value, externalDataProvider);
     case "calldata":
@@ -113,6 +122,7 @@ export async function renderField(
         fieldOptions,
         resolvePath,
         externalDataProvider,
+        source.callerIsNotSender,
       );
     case "tokenTicker":
       return await formatTokenTicker(
@@ -736,16 +746,18 @@ export function formatEnum(
   field: FieldFormatOptions,
   value: ArgumentValue,
   metadata: DescriptorMetadata | undefined,
+  slice?: Uint8Array,
 ): RenderFieldResult {
   const { mask } = field.params ?? {};
-  const masked = mask === undefined ? value : applyMask(value, mask);
-  const label = resolveEnumLabel(field, masked, metadata);
+  let key: ArgumentValue = slice ? { type: "bytes", bytes: slice } : value;
+  if (mask !== undefined) key = applyMask(value, mask);
+  const label = resolveEnumLabel(field, key, metadata);
   if (!label) {
     return {
       rendered: renderRaw(value),
       warning: warn(
         "FORMAT_PARAM_RESOLUTION_ERROR",
-        "Enum label could not be resolved",
+        "The meaning of this enum value is not known",
       ),
     };
   }
@@ -1019,21 +1031,25 @@ export async function formatAddressName(
   field: FieldFormatOptions,
   resolvePath: ResolvePath,
   externalDataProvider?: ExternalDataProvider,
+  callerIsNotSender = false,
 ): Promise<RenderFieldResult> {
   const address = toAddressValue(value, "addressName");
   if ("fallback" in address) return address.fallback;
-  const checksumAddress = toChecksumAddress(address.value.bytes);
-  const normalized = checksumAddress.toLowerCase();
+  let checksumAddress = toChecksumAddress(address.value.bytes);
+  let normalized = checksumAddress.toLowerCase();
 
   // Per ERC-7730: if the address matches senderAddress, display "Sender"
   // and substitute the address with @.from
   if (isSenderAddress(normalized, field, resolvePath)) {
     const fromResolved = resolvePath("@.from");
-    const senderAddress =
-      fromResolved?.type === "address"
-        ? toChecksumAddress(fromResolved.bytes)
-        : checksumAddress;
-    return { rendered: "Sender", rawAddress: senderAddress };
+    if (fromResolved?.type === "address") {
+      checksumAddress = toChecksumAddress(fromResolved.bytes);
+      normalized = checksumAddress.toLowerCase();
+    }
+    // The caller of a nested call can be a contract, which has its own name.
+    if (!callerIsNotSender) {
+      return { rendered: "Sender", rawAddress: checksumAddress };
+    }
   }
 
   const params = field.params ?? {};

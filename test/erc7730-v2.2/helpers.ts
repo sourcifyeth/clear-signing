@@ -62,6 +62,7 @@ export function formatWith(
   tx: Partial<Transaction> & { data: string },
   provider?: ExternalDataProvider,
   codeAddress?: string,
+  sender: string | null = tx.from ?? null,
 ): Promise<DisplayModel> {
   const full: Transaction = { chainId: 1, to: CONTRACT, ...tx };
   const callee = codeAddress ?? full.to;
@@ -79,8 +80,9 @@ export function formatWith(
     full,
     found,
     provider,
-    (inner, code) => formatWith(descriptors, inner, provider, code),
+    (inner, code) => formatWith(descriptors, inner, provider, code, sender),
     callee,
+    sender,
   );
 }
 

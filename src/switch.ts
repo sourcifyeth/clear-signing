@@ -76,6 +76,13 @@ export function selectEntry<T>(
         return /^0x[0-9a-f]{40}$/.test(lower) ? lower : undefined;
       case "bytes":
       case "bytes-slice":
+        // A decimal key is a number, a hex key is the exact bytes.
+        if (/^\d+$/.test(lower)) {
+          return value.bytes.length > 0 &&
+            BigInt(lower) === BigInt(bytesToHex(value.bytes))
+            ? valueId(value)
+            : undefined;
+        }
         return /^0x([0-9a-f]{2})*$/.test(lower) ? lower : undefined;
       case "bool":
         if (lower === "true") return "1";

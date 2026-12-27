@@ -66,7 +66,7 @@ function innerTransaction(
     data,
     to: call.callee,
     ...(from && { from }),
-    value: call.amount ?? 0n,
+    ...(call.amount !== undefined && { value: call.amount }),
   };
 }
 
@@ -75,14 +75,12 @@ export async function formatNestedCall(
   resolvePath: ResolvePath,
   format: FormatCalldata | undefined,
 ): Promise<{ embedded: EmbeddedCalldata; warning?: Warning }> {
-  const { callee, data, operation } = call;
+  const { callee, operation } = call;
   const tx = innerTransaction(call, resolvePath);
   const delegated = operation === "DELEGATECALL";
-  // A plain value transfer has no calldata to describe.
-  const display =
-    !format || (data === "0x" && !delegated)
-      ? {}
-      : await (delegated ? format(tx, callee) : format(tx));
+  const display = !format
+    ? {}
+    : await (delegated ? format(tx, callee) : format(tx));
   const embedded: EmbeddedCalldata = {
     display,
     callee: toChecksumAddress(hexToBytes(callee)),

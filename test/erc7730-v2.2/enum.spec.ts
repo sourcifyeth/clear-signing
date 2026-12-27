@@ -174,3 +174,62 @@ describe("enum keys match by value", () => {
     expect(rows(model)).not.toContain("V: other");
   });
 });
+
+describe("enums in descriptors written before 2.2.0", () => {
+  /** An enum on the first bytes of a value. */
+  const sliceEnum = (data: string, keys: Record<string, string>) =>
+    formatWith(
+      [
+        descriptor(
+          CONTRACT,
+          {
+            "f(bytes data)": {
+              intent: "F",
+              fields: [
+                { path: "data.[0:2]", label: "V", format: "enum", params: REF },
+              ],
+            },
+          },
+          { enums: { e: keys } },
+        ),
+      ],
+      { data: call("f(bytes data)", { data }) },
+    );
+
+  it.each([
+    ["1", "0x0001"],
+    ["258", "0x0102"],
+    ["0", "0x0000"],
+    ["0x0102", "0x0102"],
+  ])("match the key %s to the slice %s", async (key, data) => {
+    const model = await sliceEnum(data, { [key]: "yes" });
+    expect(rows(model)).toEqual(["V: yes"]);
+  });
+
+  it("do not match a hex key with other bytes", async () => {
+    const model = await sliceEnum("0x0001", { "0x01": "no" });
+    expect(rows(model)[0]).toBe("V: 1");
+  });
+
+  it("cannot name one slice twice", async () => {
+    const model = await sliceEnum("0x0001", { "1": "a", "0x0001": "b" });
+    expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
+  });
+
+  it("show an unknown value and say that its meaning is not known", async () => {
+    for (const model of [
+      await abiEnum("uint8", 7n, { "1": "one" }),
+      await layoutEnum("packed_uint", 7, { "1": "one" }),
+      await sliceEnum("0x0007", { "1": "one" }),
+    ]) {
+      expect(model.warnings).toBeUndefined();
+      expect(rows(model)).toEqual(["V: 7"]);
+      expect(model.fields?.[0]).toMatchObject({
+        warning: {
+          code: "FORMAT_PARAM_RESOLUTION_ERROR",
+          message: "The meaning of this enum value is not known",
+        },
+      });
+    }
+  });
+});
