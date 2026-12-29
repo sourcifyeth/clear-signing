@@ -630,14 +630,6 @@ checking when dispatching. Add new schemes there as the spec defines them. The
 library itself never inspects the value — it only passes it to the wallet, which
 decides what it can decrypt.
 
-### Large Integer Constants
-
-`JSON.parse` rounds an integer outside the safe integer range, so ERC-7730
-requires a string for it (decimal or `0x`-hex). `resolveRegistryDescriptor`
-(`resolver.ts`) rejects a resolved descriptor that has such a number with
-`INVALID_DESCRIPTOR`. Never call `BigInt()` on a descriptor number; use
-`safeIntegerToBigInt` (`utils.ts`).
-
 ### Token Resolution
 
 Token metadata is resolved entirely via `ExternalDataProvider.resolveToken(chainId, address)`. There is no embedded token registry. When `resolveToken` is absent or returns `null`, the library emits a `UNKNOWN_TOKEN` warning and falls back to the raw value.
@@ -957,6 +949,7 @@ Do not add such types to `types.ts`. When an internal type becomes reachable
 5. **Minimize exports:** Only export symbols that are imported by other modules. Keep internal helpers module-private.
 6. **Check `utils.ts` before writing helpers:** Always check if `utils.ts` already has a function for what you need (e.g. `hexToBytes`, `bytesToHex`, `bytesToAscii`, `utf8ToBytes`, `concatBytes`, `bigIntToBytes`, `bytesToUnsignedBigInt`, `parseChainId`, etc.) before writing a new one — in both `src/` and `test/` files.
 7. **Argument value conversion:** To turn a JS literal (descriptor constant, EIP-712 message value, `ifNotIn`/`mustMatch` candidate) into an `ArgumentValue`, use `toArgumentValue` from `descriptor.ts` — it infers the type from the value shape. Compare two `ArgumentValue`s with `argumentValueEquals` (cross-matches `uint`/`int` via bigint). Prefer these over bespoke per-type matching helpers.
+8. **Descriptor numbers:** Never call `BigInt()` on a number from a descriptor. It throws on a fraction. Use `safeIntegerToBigInt` from `utils.ts`.
 
 ## Descriptor Type — Defensive Programming
 
