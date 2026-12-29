@@ -376,7 +376,7 @@ Pure I/O layer with no caching. Exports:
 
 ERC-7730 descriptors may reference another descriptor file via a top-level `includes` field containing a relative path. `DescriptorResolver` automatically fetches and merges the included file before returning the descriptor. Includes may be chained — each included descriptor is resolved with its own includes before being merged upward. A cyclic include chain returns a `CYCLIC_INCLUDES` warning rather than throwing.
 
-`resolveCalldataDescriptor` / `resolveTypedDataDescriptor` return `Promise<{ descriptor } | { warning }>`. The warning is `NO_DESCRIPTOR` when nothing is indexed for the lookup key, `CYCLIC_INCLUDES` when the include chain self-references, or `INVALID_DESCRIPTOR` when the resolved descriptor has an unsafe JSON number (see [Large Integer Constants](#large-integer-constants)). Fetch errors from the underlying descriptor I/O still throw — only resolution-logic failures surface as warnings.
+`resolveCalldataDescriptor` / `resolveTypedDataDescriptor` return `Promise<{ descriptor } | { warning }>`. The warning is `NO_DESCRIPTOR` when nothing is indexed for the lookup key, `CYCLIC_INCLUDES` when the include chain self-references, or `INVALID_DESCRIPTOR` when the descriptor has an unsafe JSON number. Fetch errors from the underlying descriptor I/O still throw — only resolution-logic failures surface as warnings.
 
 The merge is implemented in `mergeDescriptors(including, included)` (internal to `resolver.ts`) and follows the EIP-7730 spec:
 
@@ -632,24 +632,11 @@ decides what it can decrypt.
 
 ### Large Integer Constants
 
-`JSON.parse` reads numbers as doubles, so a descriptor integer outside
-±(2^53 − 1) is already rounded when the library sees it. ERC-7730 makes such a
-descriptor invalid and requires a string for a large integer (decimal or
-`0x`-hex).
-
-- **Whole-descriptor check.** `resolveRegistryDescriptor` (`resolver.ts`) scans
-  the includes-resolved descriptor with `findUnsafeNumber` and returns
-  `INVALID_DESCRIPTOR` (with the path of the number) before the attestation
-  policy runs. `format()` then gives the raw-calldata fallback. A fraction in
-  range is not rejected. Bundled trusted-token descriptors are not scanned.
-- **Conversion.** Never call `BigInt()` on a descriptor number: it throws on a
-  fraction. Use `safeIntegerToBigInt` (`utils.ts`), which gives `undefined` for
-  a fraction or an unsafe integer. `toArgumentValue`, `coerceBigInt` and the
-  `calldata` format's `amount` use it.
-- **Strings as integers.** A decimal string is an integer in `toArgumentValue`.
-  A `0x` string is bytes or an address there, so `matchesAnyCandidate`
-  (`fields.ts`) compares a `0x` string as an integer when the field value is a
-  `uint` / `int`. `amount` accepts both forms through `parseBigInt`.
+`JSON.parse` rounds an integer outside the safe integer range, so ERC-7730
+requires a string for it (decimal or `0x`-hex). `resolveRegistryDescriptor`
+(`resolver.ts`) rejects a resolved descriptor that has such a number with
+`INVALID_DESCRIPTOR`. Never call `BigInt()` on a descriptor number; use
+`safeIntegerToBigInt` (`utils.ts`).
 
 ### Token Resolution
 
@@ -793,9 +780,9 @@ npm run test:watch    # Watch mode
 Tests live in `test/`. Current test files:
 
 - `test/formatters.spec.ts` — unit tests for all field format handlers in `formatters.ts`
-- `test/utils.spec.ts` — unit tests for the shared utility functions in `utils.ts` (signed integer decoding of sign-extended ABI words, `safeIntegerToBigInt` / `coerceBigInt` / `parseChainId` on unsafe and fractional numbers)
+- `test/utils.spec.ts` — unit tests for the shared utility functions in `utils.ts` (signed integer decoding of sign-extended ABI words, unsafe and fractional numbers)
 - `test/fields.spec.ts` — unit tests for the field processing pipeline (groups, iteration, slices, separators, encryption, `metadata.maps` references, large integers in `ifNotIn` / `mustMatch`)
-- `test/resolver.spec.ts` — unit tests for the includes merge in `resolver.ts` (`mergeDescriptors`): `__proto__` keys stay own properties at each merge level; and of the unsafe JSON number check through `resolveCalldataDescriptor` / `format()`
+- `test/resolver.spec.ts` — unit tests for the includes merge in `resolver.ts` (`mergeDescriptors`): `__proto__` keys stay own properties at each merge level, and the unsafe JSON number check
 - `test/filesystem.spec.ts` — unit tests for `createFilesystemResolver` in `filesystem.ts`: empty `descriptorDirectory` rejection, descriptor loading and `ENOENT` propagation, attestation loading and `ENOENT → null`, and Windows root `descriptorDirectory` (`/`, `\`) joining without UNC prefixing
 - `test/github-registry-client.spec.ts` — unit tests for the GitHub client I/O layer
 - `test/calldata.spec.ts` — unit tests for the `uint` / `int` aliases in a `display.formats` key: `parseFunctionSignatureKey` (unnamed parameter, inside a tuple, sized types and names untouched) and `format()` (matches and decodes the calldata of the canonical selector, does not match the selector of the short form)
