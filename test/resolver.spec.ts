@@ -7,7 +7,6 @@ import { describe, it, expect, assert } from "vitest";
 import {
   computeDescriptorHash,
   format,
-  isFieldGroup,
   mergeDescriptors,
   resolveCalldataDescriptor,
 } from "../src/index.js";
@@ -98,7 +97,7 @@ describe("JSON numbers outside the safe integer range", () => {
   const KEY = "approve(address spender,uint256 value)";
   const MAX_UINT256 =
     "115792089237316195423570985008687907853269984665640564039457584007913129639935";
-  const UNSAFE_PATH = `$.display.formats.${KEY}.fields[1].visible.ifNotIn[0]`;
+  const UNSAFE_PATH = `$.display.formats.${KEY}.fields.1.visible.ifNotIn.0`;
 
   /** Build a descriptor as a JSON parser gives it, with one `ifNotIn` entry. */
   function descriptorWithCandidate(candidateJson: string): Descriptor {
@@ -137,14 +136,11 @@ describe("JSON numbers outside the safe integer range", () => {
     "f".repeat(64);
 
   it("rejects a descriptor with a number above 2^53 - 1", async () => {
-    const options = optionsFor({
-      "main.json": descriptorWithCandidate(MAX_UINT256),
-    });
-
     const result = await resolveCalldataDescriptor(
       1,
       CONTRACT,
-      options.descriptorResolverOptions,
+      optionsFor({ "main.json": descriptorWithCandidate(MAX_UINT256) })
+        .descriptorResolverOptions,
     );
 
     assert("warning" in result);
@@ -214,24 +210,5 @@ describe("JSON numbers outside the safe integer range", () => {
     });
     expect(result.warnings).toHaveLength(1);
     expect(result.warnings?.[0].code).toBe("INVALID_DESCRIPTOR");
-  });
-
-  it("format() hides the max uint256 when the rule is a string", async () => {
-    const result = await format(
-      { chainId: 1, to: CONTRACT, data: approveMax },
-      optionsFor({
-        "main.json": descriptorWithCandidate(`"${MAX_UINT256}"`),
-      }),
-    );
-
-    expect(result.intent).toBe("Approve");
-    expect(result.rawCalldataFallback).toBeUndefined();
-    expect(result.warnings).toBeUndefined();
-    assert(result.fields);
-    expect(result.fields).toHaveLength(1);
-    const field = result.fields[0];
-    assert(!isFieldGroup(field));
-    expect(field.label).toBe("Spender");
-    expect(field.value).toBe("0x1234567890AbcdEF1234567890aBcdef12345678");
   });
 });

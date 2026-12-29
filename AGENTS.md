@@ -772,7 +772,7 @@ npm run test:watch    # Watch mode
 Tests live in `test/`. Current test files:
 
 - `test/formatters.spec.ts` — unit tests for all field format handlers in `formatters.ts`
-- `test/utils.spec.ts` — unit tests for the shared utility functions in `utils.ts` (signed integer decoding of sign-extended ABI words, unsafe and fractional numbers)
+- `test/utils.spec.ts` — unit tests for the shared utility functions in `utils.ts` (signed integer decoding of sign-extended ABI words, fractional chain ID)
 - `test/fields.spec.ts` — unit tests for the field processing pipeline (groups, iteration, slices, separators, encryption, `metadata.maps` references, large integers in `ifNotIn` / `mustMatch`)
 - `test/resolver.spec.ts` — unit tests for the includes merge in `resolver.ts` (`mergeDescriptors`): `__proto__` keys stay own properties at each merge level, and the unsafe JSON number check
 - `test/filesystem.spec.ts` — unit tests for `createFilesystemResolver` in `filesystem.ts`: empty `descriptorDirectory` rejection, descriptor loading and `ENOENT` propagation, attestation loading and `ENOENT → null`, and Windows root `descriptorDirectory` (`/`, `\`) joining without UNC prefixing
@@ -949,7 +949,7 @@ Do not add such types to `types.ts`. When an internal type becomes reachable
 5. **Minimize exports:** Only export symbols that are imported by other modules. Keep internal helpers module-private.
 6. **Check `utils.ts` before writing helpers:** Always check if `utils.ts` already has a function for what you need (e.g. `hexToBytes`, `bytesToHex`, `bytesToAscii`, `utf8ToBytes`, `concatBytes`, `bigIntToBytes`, `bytesToUnsignedBigInt`, `parseChainId`, etc.) before writing a new one — in both `src/` and `test/` files.
 7. **Argument value conversion:** To turn a JS literal (descriptor constant, EIP-712 message value, `ifNotIn`/`mustMatch` candidate) into an `ArgumentValue`, use `toArgumentValue` from `descriptor.ts` — it infers the type from the value shape. Compare two `ArgumentValue`s with `argumentValueEquals` (cross-matches `uint`/`int` via bigint). Prefer these over bespoke per-type matching helpers.
-8. **Descriptor numbers:** Never call `BigInt()` on a number from a descriptor. It throws on a fraction. Use `safeIntegerToBigInt` from `utils.ts`.
+8. **JSON numbers:** `BigInt()` throws on a fraction. Check `Number.isInteger` before you convert a number from a descriptor or a message. The resolver rejects a descriptor with a number outside the safe integer range.
 
 ## Descriptor Type — Defensive Programming
 

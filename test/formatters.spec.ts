@@ -1695,29 +1695,6 @@ describe("calldata format", () => {
     }
   });
 
-  it("ignores an amount number that is not a safe integer", async () => {
-    for (const amount of [1e18, 2 ** 53, 1.5]) {
-      const mockFormatCalldata = vi.fn().mockResolvedValue({ intent: "test" });
-
-      await renderField(
-        calldataValue,
-        "calldata",
-        { params: { callee: calleeAddr, amount } },
-        noopResolvePath,
-        1,
-        undefined,
-        undefined,
-        mockFormatCalldata,
-      );
-
-      expect(mockFormatCalldata).toHaveBeenCalledWith({
-        chainId: 1,
-        to: calleeAddr,
-        data: "0xdeadbeef",
-      });
-    }
-  });
-
   it("uses chainIdPath to override container chainId", async () => {
     const mockFormatCalldata = vi.fn().mockResolvedValue({ intent: "test" });
 

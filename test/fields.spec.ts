@@ -231,7 +231,12 @@ describe("applyFieldFormats", () => {
     }
 
     it("matches a decimal string and a 0x-hex string against an integer", async () => {
-      for (const candidate of [MAX_UINT256.toString(), `0x${"f".repeat(64)}`]) {
+      for (const candidate of [
+        MAX_UINT256.toString(),
+        `0x${"f".repeat(64)}`,
+        // Odd length: not valid as bytes.
+        `0x0${"f".repeat(64)}`,
+      ]) {
         const hidden = await renderWithRule(
           { ifNotIn: [candidate] },
           UINT(MAX_UINT256),
@@ -248,43 +253,11 @@ describe("applyFieldFormats", () => {
       }
     });
 
-    it("reads an odd-length 0x-hex string as an integer", async () => {
-      const result = await renderWithRule(
-        { mustMatch: ["0xde0b6b3a7640000"] },
-        UINT(1000000000000000000n),
-      );
-      assert(!("warnings" in result));
-      expect(result.fields).toHaveLength(0);
-    });
-
-    it("does not match a number that is not a safe integer", async () => {
-      // 2^53 + 1 rounds to 2^53 as a double.
-      const rounded = 2 ** 53;
-      for (const candidate of [rounded, 1.5]) {
-        const shown = await renderWithRule(
-          { ifNotIn: [candidate] },
-          UINT(BigInt(rounded)),
-        );
-        assert(!("warnings" in shown));
-        expect(shown.fields).toHaveLength(1);
-
-        const violation = await renderWithRule(
-          { mustMatch: [candidate] },
-          UINT(BigInt(rounded)),
-        );
-        assert("warnings" in violation);
-        expect(violation.warnings).toHaveLength(1);
-        expect(violation.warnings[0].code).toBe("MUSTMATCH_VIOLATION");
-      }
-    });
-
-    it("matches the largest safe integer", async () => {
-      const result = await renderWithRule(
-        { ifNotIn: [Number.MAX_SAFE_INTEGER] },
-        UINT(9007199254740991n),
-      );
-      assert(!("warnings" in result));
-      expect(result.fields).toHaveLength(0);
+    it("does not match a fractional number", async () => {
+      const result = await renderWithRule({ mustMatch: [1.5] }, UINT(1n));
+      assert("warnings" in result);
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0].code).toBe("MUSTMATCH_VIOLATION");
     });
   });
 

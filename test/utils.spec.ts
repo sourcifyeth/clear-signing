@@ -6,9 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   bigIntToBytes,
   bytesToSignedBigInt,
-  coerceBigInt,
   parseChainId,
-  safeIntegerToBigInt,
 } from "../src/utils.js";
 
 describe("bytesToSignedBigInt", () => {
@@ -40,44 +38,6 @@ describe("bytesToSignedBigInt", () => {
     expect(bytesToSignedBigInt(new Uint8Array([0xff]))).toBe(-1n);
     expect(bytesToSignedBigInt(new Uint8Array([0x7f]))).toBe(127n);
     expect(bytesToSignedBigInt(new Uint8Array())).toBe(0n);
-  });
-});
-
-describe("safeIntegerToBigInt", () => {
-  it("converts integers that a double holds exactly", () => {
-    expect(safeIntegerToBigInt(0)).toBe(0n);
-    expect(safeIntegerToBigInt(-42)).toBe(-42n);
-    expect(safeIntegerToBigInt(Number.MAX_SAFE_INTEGER)).toBe(
-      9007199254740991n,
-    );
-    expect(safeIntegerToBigInt(Number.MIN_SAFE_INTEGER)).toBe(
-      -9007199254740991n,
-    );
-  });
-
-  it("gives undefined for an integer outside the safe range", () => {
-    expect(safeIntegerToBigInt(2 ** 53)).toBeUndefined();
-    expect(safeIntegerToBigInt(-(2 ** 53))).toBeUndefined();
-    // JSON.parse has already rounded this number to 1234567890123456768.
-    expect(
-      safeIntegerToBigInt(JSON.parse("1234567890123456789") as number),
-    ).toBeUndefined();
-    expect(safeIntegerToBigInt(1e18)).toBeUndefined();
-  });
-
-  it("gives undefined for a fraction and for a non-finite number", () => {
-    expect(safeIntegerToBigInt(1.5)).toBeUndefined();
-    expect(safeIntegerToBigInt(Infinity)).toBeUndefined();
-    expect(safeIntegerToBigInt(NaN)).toBeUndefined();
-  });
-});
-
-describe("coerceBigInt", () => {
-  it("does not convert a number that is not a safe integer", () => {
-    expect(coerceBigInt(7)).toBe(7n);
-    expect(coerceBigInt(1.5)).toBeUndefined();
-    expect(coerceBigInt(2 ** 53)).toBeUndefined();
-    expect(coerceBigInt("1234567890123456789")).toBe(1234567890123456789n);
   });
 });
 

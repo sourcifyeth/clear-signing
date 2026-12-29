@@ -49,10 +49,10 @@ import {
   bytesToSignedBigInt,
   bytesToUnsignedBigInt,
   hexToBytes,
+  parseBigInt,
   stripLeadingZeros,
   toChecksumAddress,
   warn,
-  parseBigInt,
 } from "./utils.js";
 import type { RenderFieldResult } from "./formatters.js";
 import { renderField } from "./formatters.js";

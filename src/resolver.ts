@@ -329,18 +329,10 @@ function findUnsafeNumber(value: unknown, path: string): string | undefined {
   if (typeof value === "number") {
     return Math.abs(value) <= Number.MAX_SAFE_INTEGER ? undefined : path;
   }
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i++) {
-      const found = findUnsafeNumber(value[i], `${path}[${i}]`);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  }
-  if (isObject(value)) {
-    for (const key of Object.keys(value)) {
-      const found = findUnsafeNumber(value[key], `${path}.${key}`);
-      if (found !== undefined) return found;
-    }
+  if (typeof value !== "object" || value === null) return undefined;
+  for (const [key, child] of Object.entries(value)) {
+    const found = findUnsafeNumber(child, `${path}.${key}`);
+    if (found !== undefined) return found;
   }
   return undefined;
 }
