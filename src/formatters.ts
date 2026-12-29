@@ -570,7 +570,10 @@ export async function formatDate(
     } catch {
       return {
         rendered: renderRaw(value),
-        warning: warn("UNKNOWN_ENCODING", "Failed to parse timestamp value"),
+        warning: warn(
+          "UNKNOWN_ENCODING",
+          "Timestamp is too large to show as a date",
+        ),
       };
     }
   }

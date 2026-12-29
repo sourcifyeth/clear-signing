@@ -1092,6 +1092,9 @@ describe("formatDate", () => {
       const result = await formatDate(uint(max), timestampOpts, 1);
       expect(result.rendered).toBe(max.toString());
       expect(result.warning?.code).toBe("UNKNOWN_ENCODING");
+      expect(result.warning?.message).toBe(
+        "Timestamp is too large to show as a date",
+      );
     }
   });
 
