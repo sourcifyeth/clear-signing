@@ -1044,6 +1044,20 @@ describe("formatTimestamp", () => {
     const result = formatTimestamp(1709625662n);
     expect(result.rendered).toBe("2024-03-05 08:01:02Z");
   });
+
+  it("formats the first and the last second that a Date can hold", () => {
+    const first = formatTimestamp(-8640000000000n);
+    expect(first.rendered).toBe("-271821-04-20 00:00:00Z");
+    const last = formatTimestamp(8640000000000n);
+    expect(last.rendered).toBe("275760-09-13 00:00:00Z");
+  });
+
+  it("throws on a timestamp that a Date cannot hold", () => {
+    const message = "Timestamp is outside the range of a Date";
+    for (const seconds of [8640000000001n, -8640000000001n, 2n ** 256n - 1n]) {
+      expect(() => formatTimestamp(seconds)).toThrow(message);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1070,6 +1084,18 @@ describe("formatDate", () => {
     const result = await formatDate(uint(1705312800n), {}, 1);
     expect(result.rendered).toBe("1705312800");
     expect(result.warning?.code).toBe("UNKNOWN_ENCODING");
+  });
+
+  it("falls back to raw for a timestamp that a Date cannot hold", async () => {
+    // type(uint48).max and type(uint256).max, used for "no deadline"
+    for (const max of [2n ** 48n - 1n, 2n ** 256n - 1n]) {
+      const result = await formatDate(uint(max), timestampOpts, 1);
+      expect(result.rendered).toBe(max.toString());
+      expect(result.warning?.code).toBe("UNKNOWN_ENCODING");
+      expect(result.warning?.message).toBe(
+        "Timestamp is too large to show as a date",
+      );
+    }
   });
 
   it("returns type mismatch for non-uint/int", async () => {
@@ -1131,6 +1157,23 @@ describe("formatDate", () => {
   it("returns UNKNOWN_BLOCK when provider throws", async () => {
     const provider: ExternalDataProvider = {
       resolveBlockTimestamp: vi.fn().mockRejectedValue(new Error("fail")),
+    };
+    const result = await formatDate(
+      uint(19332140n),
+      blockheightOpts,
+      1,
+      provider,
+    );
+    expect(result.rendered).toBe("19332140");
+    expect(result.warning?.code).toBe("UNKNOWN_BLOCK");
+  });
+
+  it.each([
+    ["is outside the range of a Date", 8640000000001],
+    ["is not an integer", 1715000000.5],
+  ])("returns UNKNOWN_BLOCK when the timestamp %s", async (_, timestamp) => {
+    const provider: ExternalDataProvider = {
+      resolveBlockTimestamp: async () => ({ timestamp }),
     };
     const result = await formatDate(
       uint(19332140n),

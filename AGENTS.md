@@ -540,6 +540,7 @@ format: the value is decrypted first, then rendered by the format above.
 - All numeric formats (`date`, `tokenAmount`, `amount`, `enum`, `duration`, `nftName`, `chainId`) accept both `uint` and `int` field types.
 - `enum` additionally accepts `bool` values (`"true"`/`"false"`), resolving the label case-insensitively so capitalized keys like `{ "True": ..., "False": ... }` match (e.g. ERC-721 `setApprovalForAll`).
 - `date` format supports `params.encoding` of `"timestamp"` (unix seconds) and `"blockheight"` (resolved via `ExternalDataProvider.resolveBlockTimestamp`). Falls back to raw with `UNKNOWN_ENCODING` warning for missing or unsupported encodings.
+- `date` also falls back to raw for a timestamp that a `Date` cannot hold (e.g. a `type(uint256).max` deadline), with an `UNKNOWN_ENCODING` warning, or `UNKNOWN_BLOCK` for `"blockheight"`.
 - `tokenAmount` supports optional `chainId`/`chainIdPath` params to override the container chain ID for cross-chain scenarios (same as `tokenTicker`).
 - `tokenAmount` message defaults to `"Unlimited"` when `params.threshold` is set but `params.message` is omitted.
 - `nftName` resolves collection name via `ExternalDataProvider.resolveNftCollectionName(chainId, address)`.

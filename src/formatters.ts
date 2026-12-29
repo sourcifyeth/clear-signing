@@ -3,7 +3,6 @@
  */
 
 import type {
-  BlockTimestampResult,
   ChainInfoResult,
   DescriptorFieldFormat,
   DescriptorFieldFormatType,
@@ -571,7 +570,10 @@ export async function formatDate(
     } catch {
       return {
         rendered: renderRaw(value),
-        warning: warn("UNKNOWN_ENCODING", "Failed to parse timestamp value"),
+        warning: warn(
+          "UNKNOWN_ENCODING",
+          "Timestamp is too large to show as a date",
+        ),
       };
     }
   }
@@ -587,24 +589,19 @@ export async function formatDate(
       };
     }
 
-    let result: BlockTimestampResult | null;
     try {
-      result =
-        (await externalDataProvider?.resolveBlockTimestamp?.(
-          chainId,
-          value.value,
-        )) ?? null;
+      const result = await externalDataProvider?.resolveBlockTimestamp?.(
+        chainId,
+        value.value,
+      );
+      if (result) return formatTimestamp(BigInt(result.timestamp));
     } catch {
-      result = null;
+      // Same fallback as a null result.
     }
-    if (!result) {
-      return {
-        rendered: renderRaw(value),
-        warning: warn("UNKNOWN_BLOCK", "Block timestamp could not be resolved"),
-      };
-    }
-
-    return formatTimestamp(BigInt(result.timestamp));
+    return {
+      rendered: renderRaw(value),
+      warning: warn("UNKNOWN_BLOCK", "Block timestamp could not be resolved"),
+    };
   }
 
   return {
@@ -618,9 +615,13 @@ export async function formatDate(
 
 /**
  * Format a Unix timestamp (seconds) as an RFC 3339 date string in UTC.
+ * Throws when a `Date` cannot hold it (more than 8,640,000,000,000 seconds
+ * before or after 1970): the getters below would return NaN.
  */
 export function formatTimestamp(seconds: bigint): RenderFieldResult {
   const date = new Date(Number(seconds) * 1000);
+  if (Number.isNaN(date.getTime()))
+    throw new Error("Timestamp is outside the range of a Date");
   const year = date.getUTCFullYear();
   const month = String(date.getUTCMonth() + 1).padStart(2, "0");
   const day = String(date.getUTCDate()).padStart(2, "0");
