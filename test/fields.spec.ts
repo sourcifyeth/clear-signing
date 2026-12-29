@@ -210,6 +210,84 @@ describe("applyFieldFormats", () => {
     });
   });
 
+  describe("large integers in visibility rules", () => {
+    const MAX_UINT256 = (1n << 256n) - 1n;
+
+    /** Render one `amount` field with the given rule and value. */
+    async function renderWithRule(
+      visible: DescriptorFieldFormat["visible"],
+      value: ArgumentValue,
+    ) {
+      return applyFieldFormats(
+        {
+          fields: [{ path: "amount", label: "Amount", format: "raw", visible }],
+        },
+        {},
+        mapResolvePath({ amount: value }),
+        mapArrayLength({}),
+        1,
+        undefined,
+      );
+    }
+
+    it("matches a decimal string and a 0x-hex string against an integer", async () => {
+      for (const candidate of [MAX_UINT256.toString(), `0x${"f".repeat(64)}`]) {
+        const hidden = await renderWithRule(
+          { ifNotIn: [candidate] },
+          UINT(MAX_UINT256),
+        );
+        assert(!("warnings" in hidden));
+        expect(hidden.fields).toHaveLength(0);
+
+        const shown = await renderWithRule(
+          { ifNotIn: [candidate] },
+          UINT(MAX_UINT256 - 1n),
+        );
+        assert(!("warnings" in shown));
+        expect(shown.fields).toHaveLength(1);
+      }
+    });
+
+    it("reads an odd-length 0x-hex string as an integer", async () => {
+      const result = await renderWithRule(
+        { mustMatch: ["0xde0b6b3a7640000"] },
+        UINT(1000000000000000000n),
+      );
+      assert(!("warnings" in result));
+      expect(result.fields).toHaveLength(0);
+    });
+
+    it("does not match a number that is not a safe integer", async () => {
+      // 2^53 + 1 rounds to 2^53 as a double.
+      const rounded = 2 ** 53;
+      for (const candidate of [rounded, 1.5]) {
+        const shown = await renderWithRule(
+          { ifNotIn: [candidate] },
+          UINT(BigInt(rounded)),
+        );
+        assert(!("warnings" in shown));
+        expect(shown.fields).toHaveLength(1);
+
+        const violation = await renderWithRule(
+          { mustMatch: [candidate] },
+          UINT(BigInt(rounded)),
+        );
+        assert("warnings" in violation);
+        expect(violation.warnings).toHaveLength(1);
+        expect(violation.warnings[0].code).toBe("MUSTMATCH_VIOLATION");
+      }
+    });
+
+    it("matches the largest safe integer", async () => {
+      const result = await renderWithRule(
+        { ifNotIn: [Number.MAX_SAFE_INTEGER] },
+        UINT(9007199254740991n),
+      );
+      assert(!("warnings" in result));
+      expect(result.fields).toHaveLength(0);
+    });
+  });
+
   describe("field group with group-level array path (pattern 1)", () => {
     it("iterates group over array elements", async () => {
       const format: DescriptorFormatSpec = {

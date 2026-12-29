@@ -30,6 +30,7 @@ import {
   parseBigInt,
   toChecksumAddress,
   warn,
+  safeIntegerToBigInt,
 } from "./utils.js";
 
 export type FieldFormatOptions = Pick<
@@ -919,9 +920,9 @@ function resolveAmountParam(
   resolvePath: ResolvePath,
 ): bigint | undefined {
   const params = field.params ?? {};
-  // The schema types the `amount` constant as an integer.
+  // The `amount` constant is an integer or an integer string.
   if (typeof params.amount === "number") {
-    return Number.isInteger(params.amount) ? BigInt(params.amount) : undefined;
+    return safeIntegerToBigInt(params.amount);
   }
   const spec = params.amount ?? params.amountPath;
   if (typeof spec !== "string") return undefined;

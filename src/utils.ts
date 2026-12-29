@@ -161,10 +161,18 @@ export function parseBigInt(text: string): bigint | undefined {
   }
 }
 
+/**
+ * Convert a JSON number to bigint. Gives undefined for a fraction, and for an
+ * integer that a double cannot hold exactly (outside ±(2^53 - 1)).
+ */
+export function safeIntegerToBigInt(value: number): bigint | undefined {
+  return Number.isSafeInteger(value) ? BigInt(value) : undefined;
+}
+
 /** Coerce an unknown value to bigint if possible. */
 export function coerceBigInt(value: unknown): bigint | undefined {
   if (typeof value === "bigint") return value;
-  if (typeof value === "number") return BigInt(value);
+  if (typeof value === "number") return safeIntegerToBigInt(value);
   if (typeof value === "string") return parseBigInt(value);
   return undefined;
 }

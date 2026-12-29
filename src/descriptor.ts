@@ -25,6 +25,7 @@ import {
   normalizeAddress,
   parseChainId,
   utf8ToBytes,
+  safeIntegerToBigInt,
 } from "./utils.js";
 
 /**
@@ -129,9 +130,9 @@ export type BytesSliceValue = { type: "bytes-slice"; bytes: Uint8Array };
  */
 export function toArgumentValue(value: unknown): ArgumentValue | undefined {
   if (typeof value === "number") {
-    return value < 0
-      ? { type: "int", value: BigInt(value) }
-      : { type: "uint", value: BigInt(value) };
+    const integer = safeIntegerToBigInt(value);
+    if (integer === undefined) return undefined;
+    return { type: integer < 0n ? "int" : "uint", value: integer };
   }
   if (typeof value === "boolean") {
     return { type: "bool", value };
