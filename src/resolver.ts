@@ -83,6 +83,8 @@ async function createResolver(
  *
  * - `NO_DESCRIPTOR` — nothing is indexed for the pair.
  * - `CYCLIC_INCLUDES` — the `includes` chain self-references.
+ * - `INVALID_DESCRIPTOR` — the descriptor has a JSON number outside
+ *   ±(2^53 - 1). Large integers must be strings.
  * - `ATTESTATION_OPTIONS_INCOMPLETE` — an `options.attestations` policy is
  *   set, but `chainClient` is missing or the resolver has no
  *   `fetchAttestation`.
@@ -105,7 +107,7 @@ export async function resolveCalldataDescriptor(
   const path =
     resolver.index.calldataIndex[`eip155:${chainId}:${normalizeAddress(to)}`];
   if (path) {
-    const resolved = await resolveWithIncludes(resolver, path);
+    const resolved = await resolveRegistryDescriptor(resolver, path);
     return applyAttestationPolicy(
       resolver,
       path,
@@ -156,6 +158,8 @@ function lookupTrustedToken(
  *
  * - `NO_DESCRIPTOR` — no candidate matches.
  * - `CYCLIC_INCLUDES` — the `includes` chain self-references.
+ * - `INVALID_DESCRIPTOR` — the descriptor has a JSON number outside
+ *   ±(2^53 - 1). Large integers must be strings.
  * - `ATTESTATION_OPTIONS_INCOMPLETE` — an `options.attestations` policy is
  *   set, but `chainClient` is missing or the resolver has no
  *   `fetchAttestation`.
@@ -191,7 +195,7 @@ export async function resolveTypedDataDescriptor(
 
   const match = entries.find((e) => e.encodeTypeHashes.includes(hash));
   if (!match) return noDescriptorWarning(chainId, verifyingContract);
-  const resolved = await resolveWithIncludes(resolver, match.path);
+  const resolved = await resolveRegistryDescriptor(resolver, match.path);
   return applyAttestationPolicy(
     resolver,
     match.path,
@@ -296,6 +300,41 @@ function noDescriptorWarning(
       `No descriptor found for chain ${chainId} and address ${address}`,
     ),
   };
+}
+
+/**
+ * Resolves the descriptor at `path` with its includes, then rejects it when
+ * it has a JSON number that a double cannot hold exactly. ERC-7730 makes such
+ * a descriptor invalid: the parser has already rounded the number.
+ */
+async function resolveRegistryDescriptor(
+  resolver: DescriptorResolver,
+  path: string,
+): Promise<ResolveDescriptorResult> {
+  const resolved = await resolveWithIncludes(resolver, path);
+  if ("warning" in resolved) return resolved;
+
+  const unsafePath = findUnsafeNumber(resolved.descriptor, "$");
+  if (unsafePath === undefined) return resolved;
+  return {
+    warning: warn(
+      "INVALID_DESCRIPTOR",
+      `Descriptor '${path}' has a number outside the safe integer range at '${unsafePath}'. Write a large integer as a string.`,
+    ),
+  };
+}
+
+/** Returns the path of the first number outside ±(2^53 - 1), if any. */
+function findUnsafeNumber(value: unknown, path: string): string | undefined {
+  if (typeof value === "number") {
+    return Math.abs(value) <= Number.MAX_SAFE_INTEGER ? undefined : path;
+  }
+  if (typeof value !== "object" || value === null) return undefined;
+  for (const [key, child] of Object.entries(value)) {
+    const found = findUnsafeNumber(child, `${path}.${key}`);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }
 
 async function resolveWithIncludes(

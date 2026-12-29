@@ -3,7 +3,11 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { bigIntToBytes, bytesToSignedBigInt } from "../src/utils.js";
+import {
+  bigIntToBytes,
+  bytesToSignedBigInt,
+  parseChainId,
+} from "../src/utils.js";
 
 describe("bytesToSignedBigInt", () => {
   // The ABI sign-extends a narrow signed integer to a 32-byte word. The
@@ -34,5 +38,12 @@ describe("bytesToSignedBigInt", () => {
     expect(bytesToSignedBigInt(new Uint8Array([0xff]))).toBe(-1n);
     expect(bytesToSignedBigInt(new Uint8Array([0x7f]))).toBe(127n);
     expect(bytesToSignedBigInt(new Uint8Array())).toBe(0n);
+  });
+});
+
+describe("parseChainId", () => {
+  it("gives undefined for a fractional chain ID", () => {
+    expect(parseChainId(1)).toBe(1);
+    expect(parseChainId(1.5)).toBeUndefined();
   });
 });

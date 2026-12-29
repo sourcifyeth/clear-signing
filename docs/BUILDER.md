@@ -446,4 +446,5 @@ the descriptor or the formatting.
 | `DEFINITIONS_RESOLUTION_ERROR`   | A `$ref` cannot be resolved; that function gets no model                                  |
 | `UNSUPPORTED_NESTED_FIELD_GROUP` | A nested field group; that function gets no model                                         |
 | `INVALID_DESCRIPTOR`             | A `$.metadata` or map reference in `params` does not resolve; that function gets no model |
+| `INVALID_DESCRIPTOR`             | The descriptor has an unsafe JSON number; no function gets a model                        |
 | `UNEXPECTED_LIB_ERROR`           | A bug in the library                                                                      |

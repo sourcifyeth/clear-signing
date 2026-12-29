@@ -129,9 +129,8 @@ export type BytesSliceValue = { type: "bytes-slice"; bytes: Uint8Array };
  */
 export function toArgumentValue(value: unknown): ArgumentValue | undefined {
   if (typeof value === "number") {
-    return value < 0
-      ? { type: "int", value: BigInt(value) }
-      : { type: "uint", value: BigInt(value) };
+    if (!Number.isInteger(value)) return undefined;
+    return { type: value < 0 ? "int" : "uint", value: BigInt(value) };
   }
   if (typeof value === "boolean") {
     return { type: "bool", value };

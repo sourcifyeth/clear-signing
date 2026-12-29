@@ -376,7 +376,7 @@ Pure I/O layer with no caching. Exports:
 
 ERC-7730 descriptors may reference another descriptor file via a top-level `includes` field containing a relative path. `DescriptorResolver` automatically fetches and merges the included file before returning the descriptor. Includes may be chained — each included descriptor is resolved with its own includes before being merged upward. A cyclic include chain returns a `CYCLIC_INCLUDES` warning rather than throwing.
 
-`resolveCalldataDescriptor` / `resolveTypedDataDescriptor` return `Promise<{ descriptor } | { warning }>`. The warning is `NO_DESCRIPTOR` when nothing is indexed for the lookup key, or `CYCLIC_INCLUDES` when the include chain self-references. Fetch errors from the underlying descriptor I/O still throw — only resolution-logic failures surface as warnings.
+`resolveCalldataDescriptor` / `resolveTypedDataDescriptor` return `Promise<{ descriptor } | { warning }>`. The warning is `NO_DESCRIPTOR` when nothing is indexed for the lookup key, `CYCLIC_INCLUDES` when the include chain self-references, or `INVALID_DESCRIPTOR` when the descriptor has an unsafe JSON number. Fetch errors from the underlying descriptor I/O still throw — only resolution-logic failures surface as warnings.
 
 The merge is implemented in `mergeDescriptors(including, included)` (internal to `resolver.ts`) and follows the EIP-7730 spec:
 
@@ -772,9 +772,9 @@ npm run test:watch    # Watch mode
 Tests live in `test/`. Current test files:
 
 - `test/formatters.spec.ts` — unit tests for all field format handlers in `formatters.ts`
-- `test/utils.spec.ts` — unit tests for the shared utility functions in `utils.ts` (signed integer decoding of sign-extended ABI words)
-- `test/fields.spec.ts` — unit tests for the field processing pipeline (groups, iteration, slices, separators, encryption, `metadata.maps` references)
-- `test/resolver.spec.ts` — unit tests for the includes merge in `resolver.ts` (`mergeDescriptors`): `__proto__` keys stay own properties at each merge level
+- `test/utils.spec.ts` — unit tests for the shared utility functions in `utils.ts` (signed integer decoding of sign-extended ABI words, fractional chain ID)
+- `test/fields.spec.ts` — unit tests for the field processing pipeline (groups, iteration, slices, separators, encryption, `metadata.maps` references, large integers in `ifNotIn` / `mustMatch`)
+- `test/resolver.spec.ts` — unit tests for the includes merge in `resolver.ts` (`mergeDescriptors`): `__proto__` keys stay own properties at each merge level, and the unsafe JSON number check
 - `test/filesystem.spec.ts` — unit tests for `createFilesystemResolver` in `filesystem.ts`: empty `descriptorDirectory` rejection, descriptor loading and `ENOENT` propagation, attestation loading and `ENOENT → null`, and Windows root `descriptorDirectory` (`/`, `\`) joining without UNC prefixing
 - `test/github-registry-client.spec.ts` — unit tests for the GitHub client I/O layer
 - `test/calldata.spec.ts` — unit tests for the `uint` / `int` aliases in a `display.formats` key: `parseFunctionSignatureKey` (unnamed parameter, inside a tuple, sized types and names untouched) and `format()` (matches and decodes the calldata of the canonical selector, does not match the selector of the short form)
@@ -949,6 +949,7 @@ Do not add such types to `types.ts`. When an internal type becomes reachable
 5. **Minimize exports:** Only export symbols that are imported by other modules. Keep internal helpers module-private.
 6. **Check `utils.ts` before writing helpers:** Always check if `utils.ts` already has a function for what you need (e.g. `hexToBytes`, `bytesToHex`, `bytesToAscii`, `utf8ToBytes`, `concatBytes`, `bigIntToBytes`, `bytesToUnsignedBigInt`, `parseChainId`, etc.) before writing a new one — in both `src/` and `test/` files.
 7. **Argument value conversion:** To turn a JS literal (descriptor constant, EIP-712 message value, `ifNotIn`/`mustMatch` candidate) into an `ArgumentValue`, use `toArgumentValue` from `descriptor.ts` — it infers the type from the value shape. Compare two `ArgumentValue`s with `argumentValueEquals` (cross-matches `uint`/`int` via bigint). Prefer these over bespoke per-type matching helpers.
+8. **JSON numbers:** `BigInt()` throws on a fraction. Check `Number.isInteger` before you convert a number from a descriptor or a message. The resolver rejects a descriptor with a number outside the safe integer range.
 
 ## Descriptor Type — Defensive Programming
 

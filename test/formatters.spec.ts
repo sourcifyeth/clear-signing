@@ -1668,6 +1668,33 @@ describe("calldata format", () => {
     });
   });
 
+  it("passes a large amount constant written as a string", async () => {
+    for (const [amount, value] of [
+      ["1234567890123456789", 1234567890123456789n],
+      ["0xde0b6b3a7640000", 1000000000000000000n],
+    ] as const) {
+      const mockFormatCalldata = vi.fn().mockResolvedValue({ intent: "test" });
+
+      await renderField(
+        calldataValue,
+        "calldata",
+        { params: { callee: calleeAddr, amount } },
+        noopResolvePath,
+        1,
+        undefined,
+        undefined,
+        mockFormatCalldata,
+      );
+
+      expect(mockFormatCalldata).toHaveBeenCalledWith({
+        chainId: 1,
+        to: calleeAddr,
+        data: "0xdeadbeef",
+        value,
+      });
+    }
+  });
+
   it("uses chainIdPath to override container chainId", async () => {
     const mockFormatCalldata = vi.fn().mockResolvedValue({ intent: "test" });
 

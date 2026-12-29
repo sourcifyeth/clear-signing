@@ -49,6 +49,7 @@ import {
   bytesToSignedBigInt,
   bytesToUnsignedBigInt,
   hexToBytes,
+  parseBigInt,
   stripLeadingZeros,
   toChecksumAddress,
   warn,
@@ -1209,6 +1210,14 @@ function matchesAnyCandidate(
   candidates: Array<string | number | boolean | null>,
 ): boolean {
   return candidates.some((c) => {
+    // A 0x-hex string is an integer when the field is an integer.
+    if (
+      typeof c === "string" &&
+      c.startsWith("0x") &&
+      (argValue.type === "uint" || argValue.type === "int")
+    ) {
+      return parseBigInt(c) === argValue.value;
+    }
     const candidateValue = toArgumentValue(c);
     if (candidateValue === undefined) return false;
     if (argumentValueEquals(argValue, candidateValue)) return true;

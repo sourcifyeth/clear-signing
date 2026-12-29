@@ -164,7 +164,9 @@ export function parseBigInt(text: string): bigint | undefined {
 /** Coerce an unknown value to bigint if possible. */
 export function coerceBigInt(value: unknown): bigint | undefined {
   if (typeof value === "bigint") return value;
-  if (typeof value === "number") return BigInt(value);
+  if (typeof value === "number") {
+    return Number.isInteger(value) ? BigInt(value) : undefined;
+  }
   if (typeof value === "string") return parseBigInt(value);
   return undefined;
 }
