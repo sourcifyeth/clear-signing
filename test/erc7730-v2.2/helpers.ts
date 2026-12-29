@@ -103,6 +103,7 @@ export function rows(model: DisplayModel): string[] {
         walk(f.fields, depth + 1);
         continue;
       }
+      if (f.separator) out.push(`${pad}-- ${f.separator}`);
       out.push(`${pad}${f.label}: ${f.value}`);
       const inner = f.embeddedCalldata;
       if (inner) {

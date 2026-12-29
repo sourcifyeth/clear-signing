@@ -302,11 +302,12 @@ describe("iteration", () => {
         fields: [
           {
             iteration: "bundled",
-            label: "Step {index}",
+            label: "Steps",
             fields: [
               {
                 path: "commands.[]",
                 label: "Allow revert",
+                separator: "Step {index}",
                 format: "enum",
                 params: { $ref: "$.metadata.enums.revert", mask: "0x80" },
               },
@@ -354,9 +355,11 @@ describe("iteration", () => {
       data: call(SIG2, { commands: "0x0080", inputs: who }),
     });
     expect(model.warnings).toBeUndefined();
-    expect(rows(model).filter((r) => !r.includes("0x2e8a"))).toEqual(
-      expect.arrayContaining(["  [Step 0]", "  [Step 1]"]),
-    );
+    expect(rows(model).filter((r) => /^\[|--/.test(r))).toEqual([
+      "[Steps]",
+      "  -- Step 0",
+      "  -- Step 1",
+    ]);
     expect(rows(model).join("\n")).toMatch(
       /Allow revert: no[\s\S]*Who: 0x1111/,
     );

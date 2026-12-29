@@ -207,12 +207,13 @@
         "fields": [
           {
             "iteration": "bundled",
-            "label": "Step {index}",
+            "label": "Steps",
             "fields": [
               {
                 "path": "calls.[].data",
                 "label": "Call",
                 "format": "calldata",
+                "separator": "Step {index}",
                 "params": {
                   "calleePath": "@.to",
                   "operation": "DELEGATECALL"

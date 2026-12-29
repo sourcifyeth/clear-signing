@@ -102,7 +102,7 @@ describe.each(GROUPS)("a field of the group '%s'", (path) => {
     ["#.value", "6"],
   ])("has the map key %s", async (keyPath, value) => {
     const amount = { map: "$.metadata.maps.m", keyPath };
-    const params = { callee: A, amount };
+    const params = { callee: A, amount, operation: "CALL" };
     const model = await inGroup(
       path,
       [{ path: "data", label: "C", format: "calldata", params }],

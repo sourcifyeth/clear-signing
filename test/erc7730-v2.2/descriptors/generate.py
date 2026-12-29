@@ -566,8 +566,9 @@ metric.update({
         "fields": [field("data.[]", "Call", "calldata", SELF_DELEGATECALL)]},
     "sequence((bytes data,uint8 onSuccess,uint8 onFailure)[] calls)": {
         "intent": "Sequence of calls",
-        "fields": [{"iteration": "bundled", "label": "Step {index}", "fields": [
-            field("calls.[].data", "Call", "calldata", SELF_DELEGATECALL),
+        "fields": [{"iteration": "bundled", "label": "Steps", "fields": [
+            field("calls.[].data", "Call", "calldata", SELF_DELEGATECALL,
+                  separator="Step {index}"),
             field("calls.[].onSuccess", "If it succeeds", "enum",
                   {"$ref": "$.metadata.enums.onSuccess"}),
             field("calls.[].onFailure", "If it fails", "enum",
@@ -838,7 +839,7 @@ write("delegation-manager.json", "MetaMask", "DelegationManager",
           "redeemDelegations(bytes[] permissionContexts,bytes32[] modes,"
           "bytes[] executionCallDatas)": {
               "intent": "Redeem delegated permissions",
-              "fields": [{"iteration": "bundled", "label": "Execution {index}",
+              "fields": [{"iteration": "bundled", "label": "Executions",
                           "fields": [
                   switch("permissionContexts.[]", "Authority",
                          "permissionContexts.[].[0:64]", {
@@ -862,7 +863,8 @@ execution = {"format": "customEncoding", "params": {"type": "object", "entries":
      "schema": {"type": "packed_uint", "length": 32}},
     {"name": "callData", "label": "Call", "format": "calldata",
      "schema": {"type": "packed_bytes", "toEnd": True},
-     "params": {"calleePath": "~.target", "amountPath": "~.value"}}]}}
+     "params": {"calleePath": "~.target", "amountPath": "~.value",
+                "operation": "CALL"}}]}}
 write("eip7702-stateless-delegator.json", "MetaMask", "EIP7702StatelessDeleGator",
       ["0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B"], {
           "executeFromExecutor(bytes32 mode,bytes executionCalldata)": {
@@ -879,7 +881,8 @@ write("eip7702-stateless-delegator.json", "MetaMask", "EIP7702StatelessDeleGator
                                   field("value", "Value", "amount"),
                                   field("callData", "Call", "calldata",
                                         {"calleePath": "target",
-                                         "amountPath": "value"})]}]}},
+                                         "amountPath": "value",
+                                         "operation": "CALL"})]}]}},
                       # The account reverts on any other type of call.
                       "$default": "reject"}),
               ]},

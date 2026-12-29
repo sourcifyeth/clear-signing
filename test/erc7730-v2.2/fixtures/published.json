@@ -1,0 +1,229 @@
+{
+  "1inch": {
+    "context": {
+      "contract": {
+        "deployments": [
+          {
+            "chainId": 1,
+            "address": "0x111111125421cA6dc452d289314280a0f8842A65"
+          }
+        ]
+      }
+    },
+    "metadata": {
+      "constants": {
+        "addressAsEth": "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+        "addressAsNull": "0x0000000000000000000000000000000000000000"
+      }
+    },
+    "display": {
+      "definitions": {
+        "sendAmount": {
+          "label": "Amount to Send",
+          "format": "tokenAmount",
+          "params": {
+            "nativeCurrencyAddress": [
+              "$.metadata.constants.addressAsEth",
+              "$.metadata.constants.addressAsNull"
+            ]
+          }
+        },
+        "minReceiveAmount": {
+          "label": "Minimum to Receive",
+          "format": "tokenAmount",
+          "params": {
+            "nativeCurrencyAddress": [
+              "$.metadata.constants.addressAsEth",
+              "$.metadata.constants.addressAsNull"
+            ]
+          }
+        },
+        "beneficiary": {
+          "label": "Beneficiary",
+          "format": "addressName"
+        },
+        "lastPool": {
+          "label": "Last pool",
+          "format": "addressName",
+          "params": {
+            "types": ["contract"]
+          }
+        }
+      },
+      "formats": {
+        "permitAndCall(bytes permit, bytes action)": {
+          "$id": "permitAndCall",
+          "intent": "Execute with permit",
+          "fields": [
+            {
+              "path": "action",
+              "label": "Swap",
+              "format": "calldata",
+              "params": {
+                "calleePath": "@.to"
+              },
+              "visible": "always"
+            },
+            {
+              "label": "Permit",
+              "path": "permit",
+              "visible": "never"
+            }
+          ]
+        },
+        "unoswap(uint256 token, uint256 amount, uint256 minReturn, uint256 dex)": {
+          "$id": "unoswap",
+          "intent": "Swap",
+          "fields": [
+            {
+              "path": "amount",
+              "$ref": "$.display.definitions.sendAmount",
+              "params": {
+                "tokenPath": "token.[-20:]"
+              },
+              "visible": "always"
+            },
+            {
+              "path": "minReturn",
+              "$ref": "$.display.definitions.minReceiveAmount",
+              "visible": "always"
+            },
+            {
+              "path": "@.from",
+              "$ref": "$.display.definitions.beneficiary",
+              "visible": "always"
+            },
+            {
+              "path": "dex.[-20:]",
+              "$ref": "$.display.definitions.lastPool"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "aave": {
+    "context": {
+      "contract": {
+        "deployments": [
+          {
+            "chainId": 1,
+            "address": "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2"
+          }
+        ]
+      }
+    },
+    "metadata": {
+      "constants": {
+        "max": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
+      },
+      "enums": {
+        "interestRateMode": {
+          "0": "none",
+          "1": "deprecated",
+          "2": "variable"
+        }
+      }
+    },
+    "display": {
+      "formats": {
+        "repayWithATokens(address asset, uint256 amount, uint256 interestRateMode)": {
+          "$id": "repayWithATokens",
+          "intent": "Repay with aTokens",
+          "fields": [
+            {
+              "path": "amount",
+              "format": "tokenAmount",
+              "label": "Amount to repay",
+              "params": {
+                "tokenPath": "asset",
+                "threshold": "$.metadata.constants.max",
+                "message": "All"
+              },
+              "visible": "always"
+            },
+            {
+              "path": "interestRateMode",
+              "format": "enum",
+              "label": "Interest rate mode",
+              "params": {
+                "$ref": "$.metadata.enums.interestRateMode"
+              },
+              "visible": "always"
+            },
+            {
+              "path": "@.from",
+              "format": "addressName",
+              "label": "For debt holder",
+              "params": {
+                "types": ["eoa"],
+                "sources": ["local", "ens"]
+              }
+            }
+          ]
+        },
+        "multicall(bytes[] data)": {
+          "$id": "multicall",
+          "intent": "Multicall",
+          "fields": [
+            {
+              "path": "data.[]",
+              "format": "calldata",
+              "label": "Call",
+              "params": {
+                "calleePath": "@.to"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "ekubo": {
+    "context": {
+      "contract": {
+        "deployments": [
+          {
+            "chainId": 1,
+            "address": "0x02D9876A21AF7545f8632C3af76eC90b5ad4b66D"
+          }
+        ]
+      }
+    },
+    "metadata": {},
+    "display": {
+      "formats": {
+        "multicall(bytes[] data)": {
+          "intent": "Batch position actions",
+          "fields": [
+            {
+              "path": "data.[]",
+              "label": "Action",
+              "format": "calldata",
+              "params": {
+                "calleePath": "@.to"
+              },
+              "visible": "always"
+            }
+          ],
+          "interpolatedIntent": "Batch position actions"
+        },
+        "refundNativeToken()": {
+          "intent": "Refund unused native token",
+          "fields": [
+            {
+              "path": "@.from",
+              "label": "Recipient",
+              "format": "addressName",
+              "params": {
+                "types": ["wallet", "eoa"]
+              },
+              "visible": "always"
+            }
+          ],
+          "interpolatedIntent": "Refund unused native token"
+        }
+      }
+    }
+  }
+}

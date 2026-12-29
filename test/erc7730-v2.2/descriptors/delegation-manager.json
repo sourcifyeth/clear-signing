@@ -22,7 +22,7 @@
         "fields": [
           {
             "iteration": "bundled",
-            "label": "Execution {index}",
+            "label": "Executions",
             "fields": [
               {
                 "path": "permissionContexts.[]",

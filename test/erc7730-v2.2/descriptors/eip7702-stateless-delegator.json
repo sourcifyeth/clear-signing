@@ -73,7 +73,8 @@
                         },
                         "params": {
                           "calleePath": "~.target",
-                          "amountPath": "~.value"
+                          "amountPath": "~.value",
+                          "operation": "CALL"
                         }
                       }
                     ]
@@ -102,7 +103,8 @@
                             "format": "calldata",
                             "params": {
                               "calleePath": "target",
-                              "amountPath": "value"
+                              "amountPath": "value",
+                              "operation": "CALL"
                             }
                           }
                         ]

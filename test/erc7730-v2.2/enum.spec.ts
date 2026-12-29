@@ -211,6 +211,14 @@ describe("enums in descriptors written before 2.2.0", () => {
     expect(rows(model)[0]).toBe("V: 1");
   });
 
+  it("do not read an empty slice as 0", async () => {
+    const model = await sliceEnum("0x", { "0": "no" });
+    expect(rows(model)).toEqual(["V: 0"]);
+    expect(model.fields?.[0]).toMatchObject({
+      warning: { code: "FORMAT_PARAM_RESOLUTION_ERROR" },
+    });
+  });
+
   it("cannot name one slice twice", async () => {
     const model = await sliceEnum("0x0001", { "1": "a", "0x0001": "b" });
     expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);

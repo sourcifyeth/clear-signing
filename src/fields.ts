@@ -690,8 +690,6 @@ async function processChildArrayPaths(
 
   if (isBundled) {
     // Bundled: pair children by index — a0[0] a1[0] a0[1] a1[1] ...
-    // A label with {index} heads each step instead of the whole group.
-    const heading = group.label?.includes("{index}") ? group.label : undefined;
     const allFields: Item[] = [];
     for (let i = 0; i < first; i++) {
       const step = childContext(ctx, {
@@ -703,23 +701,11 @@ async function processChildArrayPaths(
         step,
       );
       if ("warnings" in result) return result;
-      if (heading !== undefined) {
-        allFields.push({
-          label: heading.split("{index}").join(String(i)),
-          fields: result.fields,
-        });
-      } else {
-        allFields.push(...result.fields);
-      }
+      allFields.push(...result.fields);
     }
 
     joinArrayValues(arrayPaths, ctx.renderedValues);
-    return {
-      group: {
-        label: heading !== undefined ? undefined : group.label,
-        fields: allFields,
-      },
-    };
+    return { group: { label: group.label, fields: allFields } };
   }
 
   // Sequential (default): iterate each child array fully — a0[0] a0[1] ... a1[0] a1[1] ...

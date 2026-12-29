@@ -53,12 +53,21 @@ const run = (d: ReturnType<typeof caller>[], to = A, data = PING) =>
     value: 7n,
   });
 
+const CALL = { operation: "CALL" };
 const DELEGATE = { operation: "DELEGATECALL" };
+const INTERACTION = {
+  format: undefined,
+  params: undefined,
+  path: undefined,
+  interaction: { calleePath: "to", signature: "ping()", args: [] },
+};
 
 describe("container values in a nested call", () => {
   it("are those of a new call in a CALL", async () => {
-    const model = await run([caller({ amountPath: "value" }), callee()]);
+    const params = { ...CALL, amountPath: "value" };
+    const model = await run([caller(params), callee()]);
     expect(rows(model).slice(1)).toEqual([
+      "  <CALL>",
       "  <Ping>",
       `  @.from: ${CONTRACT}`,
       `  @.to: ${A}`,
@@ -75,15 +84,20 @@ describe("container values in a nested call", () => {
   });
 
   it("has no value unless the field names one", async () => {
-    const call = {
-      format: undefined,
-      params: undefined,
-      path: undefined,
-      interaction: { calleePath: "to", signature: "ping()", args: [] },
-    };
-    for (const d of [caller({}), caller({}, call)]) {
+    for (const d of [caller(CALL), caller({}, INTERACTION)]) {
       const out = rows(await run([d, callee()]));
       expect(out).toContain("  !CONTAINER_MISSING_REQUIRED_PATH");
+    }
+  });
+
+  it("has no caller if a calldata field names no operation", async () => {
+    const fields = [{ path: "@.from", label: "@.from", format: "raw" }];
+    const target = callee({ fields });
+    const old = rows(await run([caller({}), target]));
+    expect(old).toContain("  !CONTAINER_MISSING_REQUIRED_PATH");
+    for (const d of [caller(CALL), caller({}, INTERACTION)]) {
+      const out = rows(await run([d, target]));
+      expect(out).toContain(`  @.from: ${CONTRACT}`);
     }
   });
 
@@ -368,7 +382,7 @@ describe("a param of a nested call", () => {
     ["0", "0"],
     [5, "5"],
   ])("can be the literal amount %j", async (amount, shown) => {
-    const out = rows(await run([caller({ amount }), callee()]));
+    const out = rows(await run([caller({ ...CALL, amount }), callee()]));
     expect(out).toContain(`  @.value: ${shown}`);
   });
 
@@ -407,7 +421,7 @@ describe("`senderAddress` in a nested call", () => {
   const target = callee({ fields: [owner] });
 
   it("does not call a contract the sender", async () => {
-    const model = await run([caller({}), target]);
+    const model = await run([caller(CALL), target]);
     expect(rows(model)).toContain(`  Owner: ${CONTRACT}`);
     expect(JSON.stringify(model)).not.toContain('"Sender"');
   });
@@ -418,7 +432,7 @@ describe("`senderAddress` in a nested call", () => {
         ? { name: "Router", typeMatch: true }
         : null;
     const model = await formatWith(
-      [caller({}), target],
+      [caller(CALL), target],
       { data: call(SIG, { to: A, value: 3n, data: PING }), from: B },
       { resolveLocalName },
     );

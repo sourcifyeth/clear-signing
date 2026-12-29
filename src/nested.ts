@@ -41,7 +41,9 @@ function containerAddress(
 /**
  * The transaction as the callee's descriptor sees it. A delegatecall keeps the
  * container values of the calling descriptor. In a `CALL` the caller is the
- * contract that is called now.
+ * contract that is called now. If the field names neither the operation nor a
+ * spender, the caller is not known: descriptors written before 2.2.0 could not
+ * say that a call is a delegatecall.
  */
 function innerTransaction(
   call: NestedCall,
@@ -60,7 +62,7 @@ function innerTransaction(
       ...(value?.type === "uint" && { value: value.value }),
     };
   }
-  const from = call.spender ?? self;
+  const from = call.spender ?? (call.operation ? self : undefined);
   return {
     chainId,
     data,
