@@ -9,6 +9,46 @@ import type { GitHubSource } from "./types.js";
 export const DEFAULT_REPO = "ethereum/clear-signing-erc7730-registry";
 export const DEFAULT_REF = "master";
 
+/** True when `ref` starts with `http://` or `https://`. */
+export function isHttpUrl(ref: string): boolean {
+  return /^https?:\/\//i.test(ref);
+}
+
+/** True when `ref` starts with a URI scheme or Windows drive prefix. */
+export function hasUriScheme(ref: string): boolean {
+  return /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(ref);
+}
+
+const GITHUB_BLOB_URL_RE =
+  /^https:\/\/github\.com\/([^/?#]+)\/([^/?#]+)\/blob\/(.+)$/i;
+
+/**
+ * Rewrites a GitHub `/blob/` URL (`https://github.com/<owner>/<repo>/blob/<rest>`)
+ * to its `raw.githubusercontent.com` raw JSON URL. Leaves other URLs as-is.
+ */
+export function normalizeSchemaUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const match = GITHUB_BLOB_URL_RE.exec(
+      parsed.href.split("?")[0].split("#")[0],
+    );
+    if (match) {
+      return `https://raw.githubusercontent.com/${match[1]}/${match[2]}/${match[3]}`;
+    }
+  } catch {
+    return url;
+  }
+  return url;
+}
+
+/** Fetches and parses a JSON schema from an `http://` or `https://` URL. */
+export async function fetchSchemaFile(url: string): Promise<unknown> {
+  if (!isHttpUrl(url)) {
+    throw new Error(`Unsupported schema URL scheme: ${url}`);
+  }
+  return fetchJson(normalizeSchemaUrl(url));
+}
+
 /**
  * Returns the raw content base URL for a GitHub repo/ref.
  * e.g. "https://raw.githubusercontent.com/ethereum/clear-signing-erc7730-registry/master"

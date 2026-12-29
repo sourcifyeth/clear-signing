@@ -92,10 +92,29 @@ export function buildFilesystemResolverOpts(
     }
   }
 
+  const fsResolver = createFilesystemResolver({ index, descriptorDirectory });
+  const MOCK_V2_REFS = new Set([
+    "./erc7730-v2.schema.json",
+    "../specs/erc7730-v2.schema.json",
+    "../../specs/erc7730-v2.schema.json",
+    "https://github.com/LedgerHQ/clear-signing-erc7730-registry/blob/master/specs/erc7730-v2.schema.json",
+  ]);
+
   return {
     descriptorResolverOptions: {
       type: "custom",
-      resolver: createFilesystemResolver({ index, descriptorDirectory }),
+      resolver: {
+        ...fsResolver,
+        fetchSchema: async (schemaRef, descriptorPath) => {
+          if (MOCK_V2_REFS.has(schemaRef)) {
+            return { version: "2.1.0" };
+          }
+          if (fsResolver.fetchSchema) {
+            return fsResolver.fetchSchema(schemaRef, descriptorPath);
+          }
+          throw new Error(`Unexpected schema ref: ${schemaRef}`);
+        },
+      },
     },
     externalDataProvider,
   };

@@ -102,7 +102,8 @@ export type WarningCode =
   | "BATCH_EMPTY"
   | "CYCLIC_INCLUDES"
   | "NO_TRUSTED_ATTESTATION"
-  | "ATTESTATION_OPTIONS_INCOMPLETE";
+  | "ATTESTATION_OPTIONS_INCOMPLETE"
+  | "UNSUPPORTED_SCHEMA_VERSION";
 
 /** Warning from formatting. */
 export interface Warning {
@@ -600,6 +601,14 @@ export interface DescriptorResolver {
     descriptorPath: string,
     attester: string,
   ) => Promise<OffchainAttestation | null>;
+
+  /**
+   * Fetches and parses the ERC-7730 JSON schema referenced by `schemaRef`
+   * (declared in the descriptor fetched from `descriptorPath`). Fails closed
+   * with `UNSUPPORTED_SCHEMA_VERSION` for relative `$schema` references when
+   * omitted. Return the parsed JSON object; throw on I/O or HTTP failures.
+   */
+  fetchSchema?: (schemaRef: string, descriptorPath: string) => Promise<unknown>;
 }
 
 export interface RegistryIndex {
