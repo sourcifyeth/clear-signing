@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { DisplayField } from "../../src/types.js";
 import {
   A,
   B,
@@ -134,6 +135,22 @@ describe("interaction", () => {
     const out = rows(await withParams({ amount, spender: B }));
     expect(out).toContain("  Value: 5");
     expect(out).toContain(`  Caller: ${B}`);
+  });
+
+  it.each([
+    [{}, undefined],
+    [{ chainId: 10 }, 10],
+    [{ chainIdPath: "fee" }, 3],
+  ])("describes a call on the chain %j", async (params, chainId) => {
+    const [reward] = (await withParams(params)).fields as DisplayField[];
+    expect(reward.embeddedCalldata?.chainId).toBe(chainId);
+  });
+
+  it.each([
+    [{ chainIdPath: "missing" }, "INVALID_FOR_INPUT"],
+    [{ chainId: 10, chainIdPath: "fee" }, "INVALID_DESCRIPTOR"],
+  ])("is an error for the chain %j", async (params, code) => {
+    expect(codes(await withParams(params))).toEqual([code]);
   });
 
   it("dispatches a whole call with a top-level switch", async () => {

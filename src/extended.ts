@@ -41,6 +41,7 @@ import {
 import { storeKey } from "./scope.js";
 import { applyMask, selectCase } from "./switch.js";
 import { encodeCall } from "./builder.js";
+import { resolveChainId } from "./formatters.js";
 import { formatNestedCall, hiddenDelegatecalls } from "./nested.js";
 import {
   bytesToHex,
@@ -596,6 +597,7 @@ export async function renderInteraction(
   for (const [a, b] of [
     [spec.amount, spec.amountPath],
     [spec.spender, spec.spenderPath],
+    [spec.chainId, spec.chainIdPath],
   ]) {
     if (a !== undefined && b !== undefined) {
       invalidDescriptor("interaction sets a value and its path");
@@ -636,9 +638,11 @@ export async function renderInteraction(
   if (spec.spender !== undefined && !isAddressString(String(spec.spender))) {
     invalidDescriptor("interaction spender must be an address");
   }
+  const chain = resolveChainId({ params: resolved.params }, ctx.resolvePath);
+  const chainId = chain.hasChainIdParam ? chain.value : ctx.chainId;
   const { embedded, warning } = await formatNestedCall(
     {
-      chainId: ctx.chainId ?? invalidForInput("Missing chain id"),
+      chainId: chainId ?? invalidForInput("Missing chain id"),
       callee,
       data,
       operation: resolveOperation(spec.operation ?? "CALL", ctx.resolvePath),
@@ -651,6 +655,7 @@ export async function renderInteraction(
     ctx.resolvePath,
     ctx.formatEmbeddedCalldata,
   );
+  if (chainId !== ctx.chainId) embedded.chainId = chainId;
 
   return [
     {

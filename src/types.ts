@@ -774,6 +774,8 @@ export interface DescriptorInteraction {
   amountPath?: string;
   spender?: string | DescriptorMapReference;
   spenderPath?: string;
+  chainId?: number | DescriptorMapReference;
+  chainIdPath?: string;
 }
 
 export type DescriptorOperation =

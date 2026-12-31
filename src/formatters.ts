@@ -1220,7 +1220,7 @@ export async function formatTokenTicker(
  * - `{ hasChainIdParam: true, value: number }` — successfully resolved
  * - `{ hasChainIdParam: true, value: undefined }` — param was present but could not be resolved
  */
-function resolveChainId(
+export function resolveChainId(
   field: FieldFormatOptions,
   resolvePath: ResolvePath,
 ):
