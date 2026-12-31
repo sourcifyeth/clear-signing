@@ -1,3 +1,4 @@
+import type { DisplayField } from "../../../src/types.js";
 /**
  * Tests for the Rarible ERC-721 lazy mint descriptor:
  * - EIP-712 Mint721 bound to the Rarible token contract by deployments +
@@ -99,7 +100,7 @@ describe("Rarible ERC-721 lazy mint", () => {
     expect(result.fields).toHaveLength(6);
 
     // Field 0: Token ID
-    const tokenIdField = result.fields[0];
+    const tokenIdField = result.fields[0] as DisplayField;
     assert(!isFieldGroup(tokenIdField));
     expect(tokenIdField.label).toBe("Token ID");
     expect(tokenIdField.value).toBe("12345");
@@ -111,7 +112,7 @@ describe("Rarible ERC-721 lazy mint", () => {
     expect(tokenIdField.warning).toBeUndefined();
 
     // Field 1: Token URI
-    const tokenUriField = result.fields[1];
+    const tokenUriField = result.fields[1] as DisplayField;
     assert(!isFieldGroup(tokenUriField));
     expect(tokenUriField.label).toBe("Token URI");
     expect(tokenUriField.value).toBe("ipfs://QmExampleTokenMetadataHash");
@@ -123,13 +124,13 @@ describe("Rarible ERC-721 lazy mint", () => {
     expect(tokenUriField.warning).toBeUndefined();
 
     // Field 2: creators.[].account — group with two iterated entries
-    const creatorAccountsGroup = result.fields[2];
+    const creatorAccountsGroup = result.fields[2] as DisplayField;
     assert(isFieldGroup(creatorAccountsGroup));
     expect(creatorAccountsGroup.label).toBeUndefined();
     expect(creatorAccountsGroup.warning).toBeUndefined();
     expect(creatorAccountsGroup.fields).toHaveLength(2);
 
-    const creator0AccField = creatorAccountsGroup.fields[0];
+    const creator0AccField = creatorAccountsGroup.fields[0] as DisplayField;
     expect(creator0AccField.label).toBe("Creator account address");
     expect(creator0AccField.value).toBe(
       toChecksumAddress(hexToBytes(CREATOR_A)),
@@ -143,7 +144,7 @@ describe("Rarible ERC-721 lazy mint", () => {
     expect(creator0AccField.embeddedCalldata).toBeUndefined();
     expect(creator0AccField.warning).toBeUndefined();
 
-    const creator1AccField = creatorAccountsGroup.fields[1];
+    const creator1AccField = creatorAccountsGroup.fields[1] as DisplayField;
     expect(creator1AccField.label).toBe("Creator account address");
     expect(creator1AccField.value).toBe(
       toChecksumAddress(hexToBytes(CREATOR_B)),
@@ -158,13 +159,13 @@ describe("Rarible ERC-721 lazy mint", () => {
     expect(creator1AccField.warning).toBeUndefined();
 
     // Field 3: creators.[].value — group with two iterated entries
-    const creatorValuesGroup = result.fields[3];
+    const creatorValuesGroup = result.fields[3] as DisplayField;
     assert(isFieldGroup(creatorValuesGroup));
     expect(creatorValuesGroup.label).toBeUndefined();
     expect(creatorValuesGroup.warning).toBeUndefined();
     expect(creatorValuesGroup.fields).toHaveLength(2);
 
-    const creator0ValField = creatorValuesGroup.fields[0];
+    const creator0ValField = creatorValuesGroup.fields[0] as DisplayField;
     expect(creator0ValField.label).toBe("Creator value (10000 = 100%)");
     expect(creator0ValField.value).toBe("5000");
     expect(creator0ValField.fieldType).toBe("uint");
@@ -174,7 +175,7 @@ describe("Rarible ERC-721 lazy mint", () => {
     expect(creator0ValField.embeddedCalldata).toBeUndefined();
     expect(creator0ValField.warning).toBeUndefined();
 
-    const creator1ValField = creatorValuesGroup.fields[1];
+    const creator1ValField = creatorValuesGroup.fields[1] as DisplayField;
     expect(creator1ValField.label).toBe("Creator value (10000 = 100%)");
     expect(creator1ValField.value).toBe("5000");
     expect(creator1ValField.fieldType).toBe("uint");
@@ -185,13 +186,13 @@ describe("Rarible ERC-721 lazy mint", () => {
     expect(creator1ValField.warning).toBeUndefined();
 
     // Field 4: royalties.[].account — group with one iterated entry
-    const royaltyAccountsGroup = result.fields[4];
+    const royaltyAccountsGroup = result.fields[4] as DisplayField;
     assert(isFieldGroup(royaltyAccountsGroup));
     expect(royaltyAccountsGroup.label).toBeUndefined();
     expect(royaltyAccountsGroup.warning).toBeUndefined();
     expect(royaltyAccountsGroup.fields).toHaveLength(1);
 
-    const royalty0AccField = royaltyAccountsGroup.fields[0];
+    const royalty0AccField = royaltyAccountsGroup.fields[0] as DisplayField;
     expect(royalty0AccField.label).toBe("Royalties account address");
     expect(royalty0AccField.value).toBe(
       toChecksumAddress(hexToBytes(ROYALTY_RECIPIENT)),
@@ -206,13 +207,13 @@ describe("Rarible ERC-721 lazy mint", () => {
     expect(royalty0AccField.warning).toBeUndefined();
 
     // Field 5: royalties.[].value — group with one iterated entry
-    const royaltyValuesGroup = result.fields[5];
+    const royaltyValuesGroup = result.fields[5] as DisplayField;
     assert(isFieldGroup(royaltyValuesGroup));
     expect(royaltyValuesGroup.label).toBeUndefined();
     expect(royaltyValuesGroup.warning).toBeUndefined();
     expect(royaltyValuesGroup.fields).toHaveLength(1);
 
-    const royalty0ValField = royaltyValuesGroup.fields[0];
+    const royalty0ValField = royaltyValuesGroup.fields[0] as DisplayField;
     expect(royalty0ValField.label).toBe("Royalties value (10000 = 100%)");
     expect(royalty0ValField.value).toBe("1000");
     expect(royalty0ValField.fieldType).toBe("uint");

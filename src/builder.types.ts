@@ -70,7 +70,7 @@ export interface InputField {
 
   /**
    * Where the value goes in the `values` object of `buildCalldata`.
-   * Absolute, with the `#.` prefix stripped and the group prefix applied, e.g.
+   * Absolute, with `#.` stripped or the group prefix applied, e.g.
    * `to`, `order.fee` or `orders.[].amount` (`.[]` stands for each array
    * element). `@.value` names the transaction value, which is not part of
    * `values`. Absent for constant fields.
@@ -90,7 +90,7 @@ export interface InputField {
    * Descriptor format params, with all descriptor references resolved: no
    * value starts with `$.`. Path params (keys that end in `Path`, and the
    * `keyPath` of an {@link InputMapReference}) are absolute like `path`: `#.`
-   * stripped, group prefix applied. `@.` paths are unchanged.
+   * stripped, or group prefix applied. `@.` paths are unchanged.
    */
   params?: InputFieldParams;
 

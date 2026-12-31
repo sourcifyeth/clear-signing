@@ -392,10 +392,10 @@ function buildField(
   };
 }
 
-/** Strip `#.` and apply the group prefix to a structured data path. */
+/** Strip `#.`, or apply the group prefix to a path without a root. */
 function absolutePath(path: string, prefix: string | undefined): string {
-  const relative = stripStructuredRootPrefix(path);
-  return prefix ? `${prefix}.${relative}` : relative;
+  if (!prefix || path.startsWith("#.")) return stripStructuredRootPrefix(path);
+  return `${prefix}.${path}`;
 }
 
 /**
@@ -809,6 +809,22 @@ export function buildCalldata(
   } catch (error) {
     return { errors: [unexpectedBuildError(error)] };
   }
+}
+
+/**
+ * ABI-encode a call from a canonical signature and positional values.
+ * Returns undefined if the values do not fit the signature.
+ */
+export function encodeCall(
+  signature: string,
+  values: unknown[],
+): string | undefined {
+  const parsed = parseFunctionSignatureKey(signature);
+  if (!parsed || parsed.inputs.length !== values.length) return undefined;
+  const inputs = nameInputs(parsed.inputs);
+  const named = Object.fromEntries(inputs.map((x, i) => [x.name, values[i]]));
+  const result = buildCalldata({ signature } as InputModel, named);
+  return "data" in result ? result.data : undefined;
 }
 
 /** Add to each error the path of the model field that takes the bad value. */

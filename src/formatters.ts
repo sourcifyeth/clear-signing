@@ -12,21 +12,21 @@ import type {
   FormatCalldata,
   NftCollectionNameResult,
   TokenResult,
-  Transaction,
   Warning,
 } from "./types.js";
 import type { ArgumentValue, ResolvePath } from "./descriptor.js";
-import {
-  resolveMetadataEntry,
-  resolveMetadataValue,
-  resolvedToAddress,
-} from "./descriptor.js";
+import { invalidDescriptor } from "./errors.js";
+import { resolveOperation } from "./extended.js";
+import { formatNestedCall } from "./nested.js";
+import { applyMask, selectEntry } from "./switch.js";
+import { resolveMetadataValue, resolvedToAddress } from "./descriptor.js";
 import {
   bytesToUnsignedBigInt,
   bytesToHex,
   formatAmountWithDecimals,
   hexToBytes,
   isAddressString,
+  parseAmount,
   parseBigInt,
   toChecksumAddress,
   warn,
@@ -45,6 +45,14 @@ export type RenderFieldResult = {
   rawAddress?: string;
 };
 
+/** What a format has to know about a value besides the value itself. */
+export interface ValueSource {
+  /** The bytes of a slice that was read as another type. */
+  slice?: Uint8Array;
+  /** `@.from` is not the account that sends the transaction. */
+  callerIsNotSender?: boolean;
+}
+
 /**
  * Unified field renderer for both calldata and EIP-712 typed data.
  *
@@ -60,6 +68,7 @@ export async function renderField(
   metadata: DescriptorMetadata | undefined,
   externalDataProvider?: ExternalDataProvider,
   formatEmbeddedCalldata?: FormatCalldata,
+  source: ValueSource = {},
 ): Promise<RenderFieldResult> {
   switch (format) {
     case "raw":
@@ -95,7 +104,7 @@ export async function renderField(
     case "unit":
       return formatUnit(value, fieldOptions, metadata);
     case "enum":
-      return formatEnum(fieldOptions, value, metadata);
+      return formatEnum(fieldOptions, value, metadata, source.slice);
     case "chainId":
       return await formatChainId(value, externalDataProvider);
     case "calldata":
@@ -112,6 +121,7 @@ export async function renderField(
         fieldOptions,
         resolvePath,
         externalDataProvider,
+        source.callerIsNotSender,
       );
     case "tokenTicker":
       return await formatTokenTicker(
@@ -737,40 +747,35 @@ export function formatEnum(
   field: FieldFormatOptions,
   value: ArgumentValue,
   metadata: DescriptorMetadata | undefined,
+  slice?: Uint8Array,
 ): RenderFieldResult {
-  if (value.type !== "uint" && value.type !== "int" && value.type !== "bool")
-    return typeMismatch(value, "uint, int or bool", "enum");
-  const label = resolveEnumLabel(field, value.value.toString(), metadata);
+  const { mask } = field.params ?? {};
+  let key: ArgumentValue = slice ? { type: "bytes", bytes: slice } : value;
+  if (mask !== undefined) key = applyMask(value, mask);
+  const label = resolveEnumLabel(field, key, metadata);
   if (!label) {
     return {
       rendered: renderRaw(value),
       warning: warn(
         "FORMAT_PARAM_RESOLUTION_ERROR",
-        "Enum label could not be resolved",
+        "The meaning of this enum value is not known",
       ),
     };
   }
   return { rendered: label };
 }
 
-/**
- * Resolve an enum label from a metadata map using a string key.
- * Returns undefined when the reference or map can't be resolved.
- *
- * The exact key is tried first, then a case-insensitive match — so a `bool`
- * value (`"true"`/`"false"`) resolves against capitalized keys like
- * `{ "True": ..., "False": ... }`.
- */
+/** The label of the enum at `$ref` for a value. */
 export function resolveEnumLabel(
   field: FieldFormatOptions,
-  key: string,
+  value: ArgumentValue,
   metadata: DescriptorMetadata | undefined,
 ): string | undefined {
-  const params = field.params ?? {};
-  const reference = params.$ref;
+  const reference = field.params?.$ref;
   if (typeof reference !== "string") return undefined;
-
-  const label = resolveMetadataEntry(metadata, reference, key);
+  const entries = resolveMetadataValue(metadata, reference);
+  if (!entries || typeof entries !== "object") return undefined;
+  const label = selectEntry(entries as Record<string, unknown>, value);
   return typeof label === "string" ? label : undefined;
 }
 
@@ -864,26 +869,57 @@ async function formatCalldata(
     };
   }
 
+  const params = fieldOptions.params ?? {};
   const selector = resolveSelectorParam(fieldOptions, resolvePath);
+  const namesSelector =
+    params.selector !== undefined || params.selectorPath !== undefined;
+  if (params.selector !== undefined && params.selectorPath !== undefined) {
+    invalidDescriptor("calldata sets both selector and selectorPath");
+  }
+  if (namesSelector && selector?.length !== 4) {
+    invalidDescriptor("selector or selectorPath must give 4 bytes");
+  }
+  const operation =
+    params.operation === undefined
+      ? undefined
+      : resolveOperation(params.operation, resolvePath);
+  const amount = resolveAmountParam(fieldOptions, resolvePath);
+  const spender = resolveSpenderParam(fieldOptions, resolvePath);
+  // A delegatecall ignores both. Else a default would hide the error.
+  if (operation !== "DELEGATECALL") {
+    const unresolved =
+      amount === undefined &&
+      (params.amount !== undefined || params.amountPath !== undefined)
+        ? "amount or amountPath"
+        : spender === undefined &&
+            (params.spender !== undefined || params.spenderPath !== undefined)
+          ? "spender or spenderPath"
+          : undefined;
+    if (unresolved) {
+      return {
+        rendered: renderRaw(value),
+        warning: warn(
+          "FORMAT_PARAM_RESOLUTION_ERROR",
+          `${unresolved} param could not be resolved`,
+        ),
+      };
+    }
+  }
   const data = selector
     ? bytesToHex(new Uint8Array([...selector, ...value.bytes]))
     : bytesToHex(value.bytes);
-  const amount = resolveAmountParam(fieldOptions, resolvePath);
-  const spender = resolveSpenderParam(fieldOptions, resolvePath);
-
-  const tx: Transaction = { chainId, to: callee, data };
-  if (amount !== undefined) tx.value = amount;
-  if (spender !== undefined) tx.from = spender;
-
-  const result = await formatCalldata(tx);
-
-  const embedded: EmbeddedCalldata = {
-    display: result,
-    callee: toChecksumAddress(hexToBytes(callee)),
-  };
+  const { embedded, warning } = await formatNestedCall(
+    { chainId, callee, data, operation, amount, spender },
+    resolvePath,
+    formatCalldata,
+  );
   if (chainId !== containerChainId) embedded.chainId = chainId;
 
-  return { rendered: data, embeddedCalldata: embedded };
+  return {
+    rendered: data,
+    embeddedCalldata: embedded,
+    ...(warning && { warning }),
+  };
 }
 
 /**
@@ -913,6 +949,7 @@ function resolveCallee(
 /**
  * Resolve the native currency amount for embedded calldata.
  * Maps to `@.value` in the nested transaction's container paths.
+ * Returns undefined if the param is not set or gives no amount.
  */
 function resolveAmountParam(
   field: FieldFormatOptions,
@@ -924,20 +961,19 @@ function resolveAmountParam(
     return Number.isInteger(params.amount) ? BigInt(params.amount) : undefined;
   }
   const spec = params.amount ?? params.amountPath;
-  if (typeof spec !== "string") return undefined;
+  if (typeof spec !== "string") return parseAmount(spec);
 
   const resolved = resolvePath(spec);
-  if (resolved === undefined) {
-    return parseBigInt(spec);
+  if (resolved === undefined) return parseAmount(spec);
+  if (resolved.type === "uint" || resolved.type === "int") {
+    return resolved.value >= 0n ? resolved.value : undefined;
   }
-  if (resolved?.type === "uint" || resolved?.type === "int") {
-    return resolved.value;
-  }
-  if (resolved?.type === "string") {
-    return parseBigInt(resolved.value);
-  }
-  if (resolved?.type === "bytes" || resolved?.type === "bytes-slice") {
-    return bytesToUnsignedBigInt(resolved.bytes);
+  if (resolved.type === "string") return parseAmount(resolved.value);
+  if (resolved.type === "bytes" || resolved.type === "bytes-slice") {
+    // A slice past the end of the data is empty.
+    return resolved.bytes.length > 0
+      ? bytesToUnsignedBigInt(resolved.bytes)
+      : undefined;
   }
 
   return undefined;
@@ -946,6 +982,7 @@ function resolveAmountParam(
 /**
  * Resolve the spender address for embedded calldata.
  * Maps to `@.from` in the nested transaction's container paths.
+ * Returns undefined if the param is not set or gives no address.
  */
 function resolveSpenderParam(
   field: FieldFormatOptions,
@@ -999,21 +1036,25 @@ export async function formatAddressName(
   field: FieldFormatOptions,
   resolvePath: ResolvePath,
   externalDataProvider?: ExternalDataProvider,
+  callerIsNotSender = false,
 ): Promise<RenderFieldResult> {
   const address = toAddressValue(value, "addressName");
   if ("fallback" in address) return address.fallback;
-  const checksumAddress = toChecksumAddress(address.value.bytes);
-  const normalized = checksumAddress.toLowerCase();
+  let checksumAddress = toChecksumAddress(address.value.bytes);
+  let normalized = checksumAddress.toLowerCase();
 
   // Per ERC-7730: if the address matches senderAddress, display "Sender"
   // and substitute the address with @.from
   if (isSenderAddress(normalized, field, resolvePath)) {
     const fromResolved = resolvePath("@.from");
-    const senderAddress =
-      fromResolved?.type === "address"
-        ? toChecksumAddress(fromResolved.bytes)
-        : checksumAddress;
-    return { rendered: "Sender", rawAddress: senderAddress };
+    if (fromResolved?.type === "address") {
+      checksumAddress = toChecksumAddress(fromResolved.bytes);
+      normalized = checksumAddress.toLowerCase();
+    }
+    // The caller of a nested call can be a contract, which has its own name.
+    if (!callerIsNotSender) {
+      return { rendered: "Sender", rawAddress: checksumAddress };
+    }
   }
 
   const params = field.params ?? {};
@@ -1184,7 +1225,7 @@ export async function formatTokenTicker(
  * - `{ hasChainIdParam: true, value: number }` — successfully resolved
  * - `{ hasChainIdParam: true, value: undefined }` — param was present but could not be resolved
  */
-function resolveChainId(
+export function resolveChainId(
   field: FieldFormatOptions,
   resolvePath: ResolvePath,
 ):
@@ -1192,7 +1233,7 @@ function resolveChainId(
   | { hasChainIdParam: true; value: number | undefined } {
   const params = field.params ?? {};
   const spec = params.chainId ?? params.chainIdPath;
-  if (!spec) return { hasChainIdParam: false };
+  if (spec === undefined) return { hasChainIdParam: false };
 
   if (typeof spec === "number") return { hasChainIdParam: true, value: spec };
 

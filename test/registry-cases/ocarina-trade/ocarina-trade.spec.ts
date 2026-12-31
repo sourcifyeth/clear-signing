@@ -1,3 +1,4 @@
+import type { DisplayField } from "../../../src/types.js";
 /**
  * Tests for the Ocarina OTCRegistry descriptor:
  * - EIP-712 TipAuthorization bound to the OTCRegistry contract by
@@ -164,13 +165,13 @@ describe("Ocarina OTCRegistry TipAuthorization", () => {
 
     // Field 0: bundled "Tips" group — itemType, token and identifier are
     // hidden, leaving amount + recipient per tip, paired by index.
-    const tipsGroup = result.fields[0];
+    const tipsGroup = result.fields[0] as DisplayField;
     assert(isFieldGroup(tipsGroup));
     expect(tipsGroup.label).toBe("Tips");
     expect(tipsGroup.warning).toBeUndefined();
     expect(tipsGroup.fields).toHaveLength(4);
 
-    const tip0Amount = tipsGroup.fields[0];
+    const tip0Amount = tipsGroup.fields[0] as DisplayField;
     expect(tip0Amount.label).toBe("Tip amount");
     expect(tip0Amount.value).toBe("1 USDC");
     expect(tip0Amount.separator).toBe("Tip 0");
@@ -181,7 +182,7 @@ describe("Ocarina OTCRegistry TipAuthorization", () => {
     expect(tip0Amount.embeddedCalldata).toBeUndefined();
     expect(tip0Amount.warning).toBeUndefined();
 
-    const tip0Recipient = tipsGroup.fields[1];
+    const tip0Recipient = tipsGroup.fields[1] as DisplayField;
     expect(tip0Recipient.label).toBe("Tip to");
     expect(tip0Recipient.value).toBe("alice.eth");
     expect(tip0Recipient.separator).toBeUndefined();
@@ -192,7 +193,7 @@ describe("Ocarina OTCRegistry TipAuthorization", () => {
     expect(tip0Recipient.embeddedCalldata).toBeUndefined();
     expect(tip0Recipient.warning).toBeUndefined();
 
-    const tip1Amount = tipsGroup.fields[2];
+    const tip1Amount = tipsGroup.fields[2] as DisplayField;
     expect(tip1Amount.label).toBe("Tip amount");
     expect(tip1Amount.value).toBe("2 ETH");
     expect(tip1Amount.separator).toBe("Tip 1");
@@ -203,7 +204,7 @@ describe("Ocarina OTCRegistry TipAuthorization", () => {
     expect(tip1Amount.embeddedCalldata).toBeUndefined();
     expect(tip1Amount.warning).toBeUndefined();
 
-    const tip1Recipient = tipsGroup.fields[3];
+    const tip1Recipient = tipsGroup.fields[3] as DisplayField;
     expect(tip1Recipient.label).toBe("Tip to");
     expect(tip1Recipient.value).toBe("bob.eth");
     expect(tip1Recipient.separator).toBeUndefined();
@@ -215,7 +216,7 @@ describe("Ocarina OTCRegistry TipAuthorization", () => {
     expect(tip1Recipient.warning).toBeUndefined();
 
     // Field 1: fulfiller
-    const fulfillerField = result.fields[1];
+    const fulfillerField = result.fields[1] as DisplayField;
     assert(!isFieldGroup(fulfillerField));
     expect(fulfillerField.label).toBe("Tip from");
     expect(fulfillerField.value).toBe("fulfiller.eth");
@@ -227,7 +228,7 @@ describe("Ocarina OTCRegistry TipAuthorization", () => {
     expect(fulfillerField.warning).toBeUndefined();
 
     // Field 2: deadline
-    const deadlineField = result.fields[2];
+    const deadlineField = result.fields[2] as DisplayField;
     assert(!isFieldGroup(deadlineField));
     expect(deadlineField.label).toBe("Expires");
     expect(deadlineField.value).toBe("2025-01-01 00:00:00Z");

@@ -105,9 +105,15 @@ export type ArgumentValue =
   | { type: "int"; value: bigint }
   | { type: "bool"; value: boolean }
   | { type: "string"; value: string }
-  | { type: "bytes"; bytes: Uint8Array };
+  // `fixed` marks a `bytesN` word, which cannot be indexed like `bytes`.
+  | { type: "bytes"; bytes: Uint8Array; fixed?: boolean };
 
-export type BytesSliceValue = { type: "bytes-slice"; bytes: Uint8Array };
+export type BytesSliceValue = {
+  type: "bytes-slice";
+  bytes: Uint8Array;
+  /** The value has fewer bytes than the slice asks for. */
+  short?: boolean;
+};
 
 /**
  * Convert a raw JS value (a literal from a parsed descriptor, an EIP-712
@@ -277,6 +283,8 @@ export function fieldTypeForFormat(
     case "interoperableAddressName":
       return "address";
     case "calldata":
+    case "customEncoding":
+    case "abi":
     case "raw":
     default:
       return "bytes";
@@ -339,6 +347,8 @@ export function mergeDefinitions(
       visible: field.visible ?? def.visible,
       separator: field.separator ?? def.separator,
       encryption: field.encryption ?? def.encryption,
+      switch: field.switch ?? def.switch,
+      interaction: field.interaction ?? def.interaction,
     },
     warnings,
   };

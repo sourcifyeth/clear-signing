@@ -1,0 +1,1332 @@
+{
+  "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.2.0.schema.json",
+  "context": {
+    "$id": "SwapProxy",
+    "contract": {
+      "deployments": [
+        {
+          "chainId": 1,
+          "address": "0x02e5be68d46dac0b524905bff209cf47ee6db2a9"
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "owner": "Uniswap",
+    "contractName": "SwapProxy",
+    "enums": {
+      "allowRevert": {
+        "0x00": "no",
+        "0x80": "yes"
+      }
+    }
+  },
+  "display": {
+    "formats": {
+      "execute(address router,address token,uint256 amount,bytes commands,bytes[] inputs,uint256 deadline)": {
+        "intent": "Swap through SwapProxy",
+        "fields": [
+          {
+            "path": "router",
+            "label": "Router check",
+            "format": "raw",
+            "visible": {
+              "mustMatch": ["0x23617e59a5925b2a4bf75d73ff6711cd0b29de85"]
+            }
+          },
+          {
+            "path": "router",
+            "label": "Router",
+            "format": "addressName"
+          },
+          {
+            "path": "amount",
+            "label": "Send",
+            "format": "tokenAmount",
+            "params": {
+              "tokenPath": "token",
+              "nativeCurrencyAddress": [
+                "0x0000000000000000000000000000000000000000"
+              ]
+            }
+          },
+          {
+            "iteration": "bundled",
+            "fields": [
+              {
+                "path": "commands.[]",
+                "label": "May fail",
+                "format": "enum",
+                "params": {
+                  "$ref": "$.metadata.enums.allowRevert",
+                  "mask": "0x80"
+                }
+              },
+              {
+                "path": "inputs.[]",
+                "label": "Command",
+                "switch": {
+                  "expression": {
+                    "path": "commands.[]",
+                    "mask": "0x7f"
+                  },
+                  "cases": {
+                    "0x00": {
+                      "(address recipient,uint256 amountIn,uint256 amountOutMin,bytes path,bool payerIsUser,uint256[] minHopPriceX36)": {
+                        "intent": "V3 swap exact input",
+                        "fields": [
+                          {
+                            "path": "~.amountIn",
+                            "label": "Amount in",
+                            "switch": {
+                              "expression": "~.amountIn",
+                              "cases": {
+                                "0x8000000000000000000000000000000000000000000000000000000000000000": {
+                                  "label": "Router's entire balance"
+                                },
+                                "$default": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.path.[0:20]",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.amountOutMin",
+                            "label": "Minimum out",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.path.[-20:]",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.payerIsUser",
+                            "label": "Paid by the SwapProxy",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x01": {
+                      "(address recipient,uint256 amountOut,uint256 amountInMax,bytes path,bool payerIsUser,uint256[] minHopPriceX36)": {
+                        "intent": "V3 swap exact output",
+                        "fields": [
+                          {
+                            "path": "~.amountOut",
+                            "label": "Amount out",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.path.[0:20]",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.amountInMax",
+                            "label": "Maximum in",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.path.[-20:]",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.payerIsUser",
+                            "label": "Paid by the SwapProxy",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x02": {
+                      "(address token,address recipient,uint160 amount)": {
+                        "intent": "Transfer through Permit2",
+                        "fields": [
+                          {
+                            "path": "~.amount",
+                            "label": "Amount",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.token",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x03": {
+                      "(((address token,uint160 amount,uint48 expiration,uint48 nonce)[] details,address spender,uint256 sigDeadline) permit,bytes signature)": {
+                        "intent": "Permit2 batch approval",
+                        "fields": [
+                          {
+                            "path": "~.permit.details.[].amount",
+                            "label": "Allowance",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.permit.details.[].token",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ],
+                              "threshold": "0xffffffffffffffffffffffffffffffffffffffff"
+                            }
+                          },
+                          {
+                            "path": "~.permit.details.[].expiration",
+                            "label": "Approval expires",
+                            "format": "date",
+                            "params": {
+                              "encoding": "timestamp"
+                            }
+                          },
+                          {
+                            "path": "~.permit.spender",
+                            "label": "Spender",
+                            "format": "addressName"
+                          }
+                        ]
+                      }
+                    },
+                    "0x04": {
+                      "(address token,address recipient,uint160 amountMin)": {
+                        "intent": "Sweep remaining balance",
+                        "fields": [
+                          {
+                            "path": "~.amountMin",
+                            "label": "At least",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.token",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x05": {
+                      "(address token,address recipient,uint256 value)": {
+                        "intent": "Transfer",
+                        "fields": [
+                          {
+                            "path": "~.value",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.value",
+                              "cases": {
+                                "0x8000000000000000000000000000000000000000000000000000000000000000": {
+                                  "label": "Router's entire balance"
+                                },
+                                "$default": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.token",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x06": {
+                      "(address token,address recipient,uint256 bips)": {
+                        "intent": "Pay a portion (fee)",
+                        "fields": [
+                          {
+                            "path": "~.bips",
+                            "label": "Share",
+                            "format": "unit",
+                            "params": {
+                              "base": "%",
+                              "decimals": 2
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x08": {
+                      "(address recipient,uint256 amountIn,uint256 amountOutMin,address[] path,bool payerIsUser,uint256[] minHopPriceX36)": {
+                        "intent": "V2 swap exact input",
+                        "fields": [
+                          {
+                            "path": "~.amountIn",
+                            "label": "Amount in",
+                            "switch": {
+                              "expression": "~.amountIn",
+                              "cases": {
+                                "0x8000000000000000000000000000000000000000000000000000000000000000": {
+                                  "label": "Router's entire balance"
+                                },
+                                "$default": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.path.[0]",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.amountOutMin",
+                            "label": "Minimum out",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.path.[-1]",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.payerIsUser",
+                            "label": "Paid by the SwapProxy",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x09": {
+                      "(address recipient,uint256 amountOut,uint256 amountInMax,address[] path,bool payerIsUser,uint256[] minHopPriceX36)": {
+                        "intent": "V2 swap exact output",
+                        "fields": [
+                          {
+                            "path": "~.amountOut",
+                            "label": "Amount out",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.path.[-1]",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.amountInMax",
+                            "label": "Maximum in",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.path.[0]",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.payerIsUser",
+                            "label": "Paid by the SwapProxy",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x0a": {
+                      "(((address token,uint160 amount,uint48 expiration,uint48 nonce) details,address spender,uint256 sigDeadline) permit,bytes signature)": {
+                        "intent": "Permit2 approval",
+                        "fields": [
+                          {
+                            "path": "~.permit.details.amount",
+                            "label": "Allowance",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.permit.details.token",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ],
+                              "threshold": "0xffffffffffffffffffffffffffffffffffffffff"
+                            }
+                          },
+                          {
+                            "path": "~.permit.spender",
+                            "label": "Spender",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.permit.details.expiration",
+                            "label": "Approval expires",
+                            "format": "date",
+                            "params": {
+                              "encoding": "timestamp"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x0b": {
+                      "(address recipient,uint256 amount)": {
+                        "intent": "Wrap ETH",
+                        "fields": [
+                          {
+                            "path": "~.amount",
+                            "label": "Amount",
+                            "switch": {
+                              "expression": "~.amount",
+                              "cases": {
+                                "0x8000000000000000000000000000000000000000000000000000000000000000": {
+                                  "label": "Router's entire balance"
+                                },
+                                "$default": {
+                                  "format": "amount"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x0c": {
+                      "(address recipient,uint256 amountMin)": {
+                        "intent": "Unwrap WETH",
+                        "fields": [
+                          {
+                            "path": "~.amountMin",
+                            "label": "At least",
+                            "switch": {
+                              "expression": "~.amountMin",
+                              "cases": {
+                                "0x8000000000000000000000000000000000000000000000000000000000000000": {
+                                  "label": "Router's entire balance"
+                                },
+                                "$default": {
+                                  "format": "amount"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x0d": {
+                      "((address from,address to,uint160 amount,address token)[] transfers)": {
+                        "intent": "Batch transfer through Permit2",
+                        "fields": [
+                          {
+                            "path": "~.transfers.[].amount",
+                            "label": "Amount",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.transfers.[].token",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.transfers.[].from",
+                            "label": "From",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.transfers.[].to",
+                            "label": "To",
+                            "switch": {
+                              "expression": "~.transfers.[].to",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x0e": {
+                      "(address owner,address token,uint256 minBalance)": {
+                        "intent": "Require a minimum balance",
+                        "fields": [
+                          {
+                            "path": "~.minBalance",
+                            "label": "At least",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.token",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.owner",
+                            "label": "Holder",
+                            "switch": {
+                              "expression": "~.owner",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x10": {
+                      "(bytes actions,bytes[] params)": {
+                        "intent": "Uniswap v4 swap",
+                        "fields": [
+                          {
+                            "path": "~.params.[]",
+                            "label": "Action",
+                            "switch": {
+                              "expression": "~.actions.[]",
+                              "cases": {
+                                "0x06": {
+                                  "(((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) poolKey,bool zeroForOne,uint128 amountIn,uint128 amountOutMinimum,uint256 minHopPriceX36,bytes hookData) swap)": {
+                                    "intent": "Swap exact input",
+                                    "fields": [
+                                      {
+                                        "path": "~.swap.amountIn",
+                                        "label": "Amount in",
+                                        "switch": {
+                                          "expression": "~.swap.amountIn",
+                                          "cases": {
+                                            "0x00": {
+                                              "label": "Entire open credit"
+                                            },
+                                            "$default": {
+                                              "switch": {
+                                                "expression": "~.swap.zeroForOne",
+                                                "cases": {
+                                                  "0x01": {
+                                                    "format": "tokenAmount",
+                                                    "params": {
+                                                      "tokenPath": "~.swap.poolKey.currency0",
+                                                      "nativeCurrencyAddress": [
+                                                        "0x0000000000000000000000000000000000000000"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "0x00": {
+                                                    "format": "tokenAmount",
+                                                    "params": {
+                                                      "tokenPath": "~.swap.poolKey.currency1",
+                                                      "nativeCurrencyAddress": [
+                                                        "0x0000000000000000000000000000000000000000"
+                                                      ]
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "path": "~.swap.amountOutMinimum",
+                                        "label": "Minimum out",
+                                        "switch": {
+                                          "expression": "~.swap.zeroForOne",
+                                          "cases": {
+                                            "0x01": {
+                                              "format": "tokenAmount",
+                                              "params": {
+                                                "tokenPath": "~.swap.poolKey.currency1",
+                                                "nativeCurrencyAddress": [
+                                                  "0x0000000000000000000000000000000000000000"
+                                                ]
+                                              }
+                                            },
+                                            "0x00": {
+                                              "format": "tokenAmount",
+                                              "params": {
+                                                "tokenPath": "~.swap.poolKey.currency0",
+                                                "nativeCurrencyAddress": [
+                                                  "0x0000000000000000000000000000000000000000"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "path": "~.swap.poolKey.hooks",
+                                        "label": "Pool hooks",
+                                        "format": "addressName",
+                                        "visible": {
+                                          "ifNotIn": [
+                                            "0x0000000000000000000000000000000000000000"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "0x07": {
+                                  "((address currencyIn,(address intermediateCurrency,uint24 fee,int24 tickSpacing,address hooks,bytes hookData)[] path,uint256[] minHopPriceX36,uint128 amountIn,uint128 amountOutMinimum) swap)": {
+                                    "intent": "Swap exact input (multi-hop)",
+                                    "fields": [
+                                      {
+                                        "path": "~.swap.amountIn",
+                                        "label": "Amount in",
+                                        "switch": {
+                                          "expression": "~.swap.amountIn",
+                                          "cases": {
+                                            "0x00": {
+                                              "label": "Entire open credit"
+                                            },
+                                            "$default": {
+                                              "format": "tokenAmount",
+                                              "params": {
+                                                "tokenPath": "~.swap.currencyIn",
+                                                "nativeCurrencyAddress": [
+                                                  "0x0000000000000000000000000000000000000000"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "path": "~.swap.amountOutMinimum",
+                                        "label": "Minimum out",
+                                        "format": "tokenAmount",
+                                        "params": {
+                                          "tokenPath": "~.swap.path.[-1].intermediateCurrency",
+                                          "nativeCurrencyAddress": [
+                                            "0x0000000000000000000000000000000000000000"
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "path": "~.swap.path.[].hooks",
+                                        "label": "Pool hooks",
+                                        "format": "addressName",
+                                        "visible": {
+                                          "ifNotIn": [
+                                            "0x0000000000000000000000000000000000000000"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "0x08": {
+                                  "(((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) poolKey,bool zeroForOne,uint128 amountOut,uint128 amountInMaximum,uint256 minHopPriceX36,bytes hookData) swap)": {
+                                    "intent": "Swap exact output",
+                                    "fields": [
+                                      {
+                                        "path": "~.swap.amountOut",
+                                        "label": "Amount out",
+                                        "switch": {
+                                          "expression": "~.swap.amountOut",
+                                          "cases": {
+                                            "0x00": {
+                                              "label": "Entire open debt"
+                                            },
+                                            "$default": {
+                                              "switch": {
+                                                "expression": "~.swap.zeroForOne",
+                                                "cases": {
+                                                  "0x01": {
+                                                    "format": "tokenAmount",
+                                                    "params": {
+                                                      "tokenPath": "~.swap.poolKey.currency1",
+                                                      "nativeCurrencyAddress": [
+                                                        "0x0000000000000000000000000000000000000000"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "0x00": {
+                                                    "format": "tokenAmount",
+                                                    "params": {
+                                                      "tokenPath": "~.swap.poolKey.currency0",
+                                                      "nativeCurrencyAddress": [
+                                                        "0x0000000000000000000000000000000000000000"
+                                                      ]
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "path": "~.swap.amountInMaximum",
+                                        "label": "Maximum in",
+                                        "switch": {
+                                          "expression": "~.swap.zeroForOne",
+                                          "cases": {
+                                            "0x01": {
+                                              "format": "tokenAmount",
+                                              "params": {
+                                                "tokenPath": "~.swap.poolKey.currency0",
+                                                "nativeCurrencyAddress": [
+                                                  "0x0000000000000000000000000000000000000000"
+                                                ]
+                                              }
+                                            },
+                                            "0x00": {
+                                              "format": "tokenAmount",
+                                              "params": {
+                                                "tokenPath": "~.swap.poolKey.currency1",
+                                                "nativeCurrencyAddress": [
+                                                  "0x0000000000000000000000000000000000000000"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "path": "~.swap.poolKey.hooks",
+                                        "label": "Pool hooks",
+                                        "format": "addressName",
+                                        "visible": {
+                                          "ifNotIn": [
+                                            "0x0000000000000000000000000000000000000000"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "0x09": {
+                                  "((address currencyOut,(address intermediateCurrency,uint24 fee,int24 tickSpacing,address hooks,bytes hookData)[] path,uint256[] minHopPriceX36,uint128 amountOut,uint128 amountInMaximum) swap)": {
+                                    "intent": "Swap exact output (multi-hop)",
+                                    "fields": [
+                                      {
+                                        "path": "~.swap.amountOut",
+                                        "label": "Amount out",
+                                        "switch": {
+                                          "expression": "~.swap.amountOut",
+                                          "cases": {
+                                            "0x00": {
+                                              "label": "Entire open debt"
+                                            },
+                                            "$default": {
+                                              "format": "tokenAmount",
+                                              "params": {
+                                                "tokenPath": "~.swap.currencyOut",
+                                                "nativeCurrencyAddress": [
+                                                  "0x0000000000000000000000000000000000000000"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "path": "~.swap.amountInMaximum",
+                                        "label": "Maximum in",
+                                        "format": "tokenAmount",
+                                        "params": {
+                                          "tokenPath": "~.swap.path.[0].intermediateCurrency",
+                                          "nativeCurrencyAddress": [
+                                            "0x0000000000000000000000000000000000000000"
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "path": "~.swap.path.[].hooks",
+                                        "label": "Pool hooks",
+                                        "format": "addressName",
+                                        "visible": {
+                                          "ifNotIn": [
+                                            "0x0000000000000000000000000000000000000000"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "0x0b": {
+                                  "(address currency,uint256 amount,bool payerIsUser)": {
+                                    "intent": "Pay into pool",
+                                    "fields": [
+                                      {
+                                        "path": "~.amount",
+                                        "label": "Amount",
+                                        "switch": {
+                                          "expression": "~.amount",
+                                          "cases": {
+                                            "0x00": {
+                                              "label": "Entire open debt"
+                                            },
+                                            "0x8000000000000000000000000000000000000000000000000000000000000000": {
+                                              "label": "Router's entire balance"
+                                            },
+                                            "$default": {
+                                              "format": "tokenAmount",
+                                              "params": {
+                                                "tokenPath": "~.currency",
+                                                "nativeCurrencyAddress": [
+                                                  "0x0000000000000000000000000000000000000000"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "path": "~.currency",
+                                        "label": "Token",
+                                        "format": "addressName"
+                                      },
+                                      {
+                                        "path": "~.payerIsUser",
+                                        "label": "Paid by the SwapProxy",
+                                        "format": "raw"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "0x0c": {
+                                  "(address currency,uint256 maxAmount)": {
+                                    "intent": "Pay what is owed",
+                                    "fields": [
+                                      {
+                                        "path": "~.maxAmount",
+                                        "label": "At most",
+                                        "format": "tokenAmount",
+                                        "params": {
+                                          "tokenPath": "~.currency",
+                                          "nativeCurrencyAddress": [
+                                            "0x0000000000000000000000000000000000000000"
+                                          ],
+                                          "threshold": "0xffffffffffffffffffffffffffffffffffffffff"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "0x0e": {
+                                  "(address currency,address recipient,uint256 amount)": {
+                                    "intent": "Withdraw from pool",
+                                    "fields": [
+                                      {
+                                        "path": "~.amount",
+                                        "label": "Amount",
+                                        "switch": {
+                                          "expression": "~.amount",
+                                          "cases": {
+                                            "0x00": {
+                                              "label": "Entire open credit"
+                                            },
+                                            "$default": {
+                                              "format": "tokenAmount",
+                                              "params": {
+                                                "tokenPath": "~.currency",
+                                                "nativeCurrencyAddress": [
+                                                  "0x0000000000000000000000000000000000000000"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "path": "~.currency",
+                                        "label": "Token",
+                                        "format": "addressName"
+                                      },
+                                      {
+                                        "path": "~.recipient",
+                                        "label": "Recipient",
+                                        "switch": {
+                                          "expression": "~.recipient",
+                                          "cases": {
+                                            "0x0000000000000000000000000000000000000001": {
+                                              "label": "The SwapProxy contract, not you"
+                                            },
+                                            "0x02": {
+                                              "label": "Router (kept for a later step)"
+                                            },
+                                            "$default": {
+                                              "format": "addressName",
+                                              "params": {}
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "0x0f": {
+                                  "(address currency,uint256 minAmount)": {
+                                    "intent": "Receive into the SwapProxy contract, not your wallet",
+                                    "fields": [
+                                      {
+                                        "path": "~.minAmount",
+                                        "label": "At least",
+                                        "format": "tokenAmount",
+                                        "params": {
+                                          "tokenPath": "~.currency",
+                                          "nativeCurrencyAddress": [
+                                            "0x0000000000000000000000000000000000000000"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "0x10": {
+                                  "(address currency,address recipient,uint256 bips)": {
+                                    "intent": "Pay a portion (fee)",
+                                    "fields": [
+                                      {
+                                        "path": "~.bips",
+                                        "label": "Share",
+                                        "format": "unit",
+                                        "params": {
+                                          "base": "%",
+                                          "decimals": 2
+                                        }
+                                      },
+                                      {
+                                        "path": "~.currency",
+                                        "label": "Token",
+                                        "format": "addressName"
+                                      },
+                                      {
+                                        "path": "~.recipient",
+                                        "label": "Recipient",
+                                        "switch": {
+                                          "expression": "~.recipient",
+                                          "cases": {
+                                            "0x0000000000000000000000000000000000000001": {
+                                              "label": "The SwapProxy contract, not you"
+                                            },
+                                            "0x02": {
+                                              "label": "Router (kept for a later step)"
+                                            },
+                                            "$default": {
+                                              "format": "addressName",
+                                              "params": {}
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "$default": "reject"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x11": {
+                      "format": "calldata",
+                      "params": {
+                        "callee": "0xC36442b4a4522E871399CD717aBDD847Ab11FE88"
+                      }
+                    },
+                    "0x12": {
+                      "format": "calldata",
+                      "params": {
+                        "callee": "0xC36442b4a4522E871399CD717aBDD847Ab11FE88"
+                      }
+                    },
+                    "0x13": {
+                      "((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) key,uint160 sqrtPriceX96)": {
+                        "intent": "Create v4 pool",
+                        "fields": [
+                          {
+                            "path": "~.key.currency0",
+                            "label": "Token 0",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.key.currency1",
+                            "label": "Token 1",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.key.hooks",
+                            "label": "Pool hooks",
+                            "format": "addressName",
+                            "visible": {
+                              "ifNotIn": [
+                                "0x0000000000000000000000000000000000000000"
+                              ]
+                            }
+                          },
+                          {
+                            "path": "~.sqrtPriceX96",
+                            "label": "Initial price (sqrt X96)",
+                            "format": "raw"
+                          }
+                        ]
+                      }
+                    },
+                    "0x14": {
+                      "format": "calldata",
+                      "params": {
+                        "callee": "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e"
+                      }
+                    },
+                    "0x21": {
+                      "format": "calldata",
+                      "params": {
+                        "calleePath": "@.to",
+                        "selector": "0x24856bc3"
+                      }
+                    },
+                    "$default": "reject",
+                    "0x07": {
+                      "(address token,address recipient,uint256 portion)": {
+                        "intent": "Pay a portion (fee)",
+                        "fields": [
+                          {
+                            "path": "~.portion",
+                            "label": "Share",
+                            "format": "unit",
+                            "params": {
+                              "base": "%",
+                              "decimals": 16
+                            }
+                          },
+                          {
+                            "path": "~.token",
+                            "label": "Token",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.recipient",
+                            "label": "Recipient",
+                            "switch": {
+                              "expression": "~.recipient",
+                              "cases": {
+                                "0x0000000000000000000000000000000000000001": {
+                                  "label": "The SwapProxy contract, not you"
+                                },
+                                "0x02": {
+                                  "label": "Router (kept for a later step)"
+                                },
+                                "$default": {
+                                  "format": "addressName",
+                                  "params": {}
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "0x40": {
+                      "((address depositor,address recipient,address inputToken,address outputToken,uint256 inputAmount,uint256 outputAmount,uint256 destinationChainId,address exclusiveRelayer,uint32 quoteTimestamp,uint32 fillDeadline,uint32 exclusivityDeadline,bytes message,bool useNative) bridge)": {
+                        "intent": "Bridge with Across",
+                        "fields": [
+                          {
+                            "path": "~.bridge.inputAmount",
+                            "label": "Send",
+                            "switch": {
+                              "expression": "~.bridge.inputAmount",
+                              "cases": {
+                                "0x8000000000000000000000000000000000000000000000000000000000000000": {
+                                  "label": "Router's entire balance"
+                                },
+                                "$default": {
+                                  "format": "tokenAmount",
+                                  "params": {
+                                    "tokenPath": "~.bridge.inputToken",
+                                    "nativeCurrencyAddress": [
+                                      "0x0000000000000000000000000000000000000000"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "path": "~.bridge.outputAmount",
+                            "label": "Receive on destination",
+                            "format": "tokenAmount",
+                            "params": {
+                              "tokenPath": "~.bridge.outputToken",
+                              "nativeCurrencyAddress": [
+                                "0x0000000000000000000000000000000000000000"
+                              ],
+                              "chainIdPath": "~.bridge.destinationChainId"
+                            }
+                          },
+                          {
+                            "path": "~.bridge.destinationChainId",
+                            "label": "Destination chain",
+                            "format": "chainId"
+                          },
+                          {
+                            "path": "~.bridge.recipient",
+                            "label": "Recipient on destination",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.bridge.depositor",
+                            "label": "Refunds to",
+                            "format": "addressName"
+                          },
+                          {
+                            "path": "~.bridge.message",
+                            "label": "Destination call data",
+                            "format": "raw",
+                            "visible": {
+                              "ifNotIn": ["0x"]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "path": "deadline",
+            "label": "Valid until",
+            "format": "date",
+            "params": {
+              "encoding": "timestamp"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

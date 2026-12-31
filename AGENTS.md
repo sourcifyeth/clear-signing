@@ -25,6 +25,13 @@ src/
 ├── github-registry-client.ts   # I/O layer: GitHub raw/API URL construction and fetch helpers
 ├── github-registry-index.ts    # In-memory index built from the GitHub registry file tree
 ├── filesystem.ts               # Separate entry point (/filesystem): Node-only filesystem resolver
+├── layout.ts                   # ERC-7730 2.2.0: customEncoding decoding into the value store
+├── extended.ts                 # 2.2.0 field kinds: customEncoding, abi, switch, interaction, operation
+├── dispatch.ts                 # 2.2.0: top-level switch (command tables keyed by calldata)
+├── switch.ts                   # Matching values against the keys of `cases`, maps and enums, `mask`
+├── nested.ts                   # Nested calls: container values, delegatecall warnings
+├── scope.ts                    # 2.2.0 path scopes: `~`, `.[]` in params, decoded value store
+├── errors.ts                   # FormatError, thrown to abandon a clear-signing view
 ├── builder.ts                  # Separate entry point (/builder): input models, buildCalldata()
 └── builder.types.ts            # Public types of the builder entry point
 
@@ -437,10 +444,11 @@ warning and no model. A descriptor without any function format gives
 - `path` is `@.value` → input with `type: "uint256"`. Other `@.` paths → left out.
 - `path` with a byte slice (`parseByteSlice`) or a fixed index (`.[N]`, `.[-N]`)
   → left out; the input stays uncovered and is appended.
-- Else an input path: `#.` stripped, group prefix applied by the `fields.ts`
-  rules (struct group and `.[]` array group scope their children; a group whose
-  children have `.[]` paths does not; `@.` / `$.` children stay absolute). The
-  path must name an input; else the field is left out and nothing is covered.
+- Else an input path: `#.` stripped, or the group prefix applied to a path
+  without a root by the `fields.ts` rules (struct group and `.[]` array group
+  scope their children; a group whose children have `.[]` paths does not; `#.` /
+  `@.` / `$.` children stay absolute). The path must name an input;
+  else the field is left out and nothing is covered.
   The path is marked covered and gets `type` (a tuple is spelled
   `(address token,uint256 amount)[]`). A later field with the same path is left
   out: a descriptor can show one input in more than one way (alternative
@@ -539,6 +547,7 @@ format: the value is decrypted first, then rendered by the format above.
 
 - All numeric formats (`date`, `tokenAmount`, `amount`, `enum`, `duration`, `nftName`, `chainId`) accept both `uint` and `int` field types.
 - `enum` additionally accepts `bool` values (`"true"`/`"false"`), resolving the label case-insensitively so capitalized keys like `{ "True": ..., "False": ... }` match (e.g. ERC-721 `setApprovalForAll`).
+- `enum` on a byte slice matches a decimal key by number and a hex key by its exact bytes. A value without a key is shown as it is, with a `FORMAT_PARAM_RESOLUTION_ERROR` warning.
 - `date` format supports `params.encoding` of `"timestamp"` (unix seconds) and `"blockheight"` (resolved via `ExternalDataProvider.resolveBlockTimestamp`). Falls back to raw with `UNKNOWN_ENCODING` warning for missing or unsupported encodings.
 - `date` also falls back to raw for a timestamp that a `Date` cannot hold (e.g. a `type(uint256).max` deadline), with an `UNKNOWN_ENCODING` warning, or `UNKNOWN_BLOCK` for `"blockheight"`.
 - `tokenAmount` supports optional `chainId`/`chainIdPath` params to override the container chain ID for cross-chain scenarios (same as `tokenTicker`).
@@ -548,7 +557,7 @@ format: the value is decrypted first, then rendered by the format above.
 - `chainId` converts an integer chain ID to a human-readable chain name via `ExternalDataProvider.resolveChainInfo`. Falls back to raw with `UNKNOWN_CHAIN` warning when resolution fails.
 - `amount` displays a value as native currency using `ExternalDataProvider.resolveChainInfo` for decimals and ticker. Falls back to raw with `UNKNOWN_CHAIN` warning when resolution fails.
 - `tokenAmount` with `nativeCurrencyAddress` also resolves native currency metadata via `resolveChainInfo`.
-- `addressName` supports the `senderAddress` param: when the field value matches a `senderAddress`, it displays `"Sender"` and substitutes `rawAddress` with `@.from`. Checked via `isSenderAddress()`.
+- `addressName` supports the `senderAddress` param: when the field value matches a `senderAddress`, it displays `"Sender"` and substitutes `rawAddress` with `@.from`. In a nested call whose `@.from` is not the account that sends the transaction, it shows the name or address of `@.from` instead of `"Sender"`. Checked via `isSenderAddress()`.
 - `resolveLocalName` and `resolveEnsName` receive `acceptedTypes?: DescriptorAddressType[]` (from `params.types`). The parameter is absent when the descriptor defines no `types`. Callers should check membership with `acceptedTypes?.includes(...)`. The library emits `ADDRESS_TYPE_MISMATCH` when the resolver returns `typeMatch: false`.
 - `calldata` formats a nested function call, recursing through `format()` and
   returning the inner `DisplayModel` on `DisplayField.embeddedCalldata` (with its
@@ -557,7 +566,9 @@ format: the value is decrypted first, then rendered by the format above.
   container's chain. Optional `selector`/`selectorPath` is prepended to the value when
   the field carries bare arguments; `amount`/`amountPath` and `spender`/`spenderPath`
   become the inner tx's `value` and `from`. Falls back to raw with
-  `FORMAT_PARAM_RESOLUTION_ERROR` (unresolvable `callee`/`chainId` param),
+  `FORMAT_PARAM_RESOLUTION_ERROR` (unresolvable `callee`, `chainId`, `amount` or
+  `spender` param; a `DELEGATECALL` ignores the last two, and keeps an
+  `embeddedCalldata` with only `operation`, so that it is shown even if hidden),
   `CONTAINER_MISSING_CHAIN_ID`, or `EMBEDDED_CALLDATA_NOT_SUPPORTED` (the caller
   supplied no nested formatter — `index.ts` always does, so this only surfaces when
   `formatCalldata`/`formatEip712` are driven directly).
@@ -681,12 +692,12 @@ There is no built-in address book. All name resolution is delegated to the walle
 
 ERC-7730 defines multiple path prefixes:
 
-| Prefix         | Meaning                                                 |
-| -------------- | ------------------------------------------------------- |
-| _(none)_       | Calldata argument name / EIP-712 message field name     |
-| `#.`           | Absolute structured data root (equivalent to bare name) |
-| `@.`           | Container path (transaction or typed data metadata)     |
-| `$.metadata.*` | Descriptor metadata field                               |
+| Prefix         | Meaning                                              |
+| -------------- | ---------------------------------------------------- |
+| _(none)_       | Argument / message field name, relative to the group |
+| `#.`           | Structured data root, also inside a group            |
+| `@.`           | Container path (transaction or typed data metadata)  |
+| `$.metadata.*` | Descriptor metadata field                            |
 
 #### EVM Transaction container paths (`@.` prefix)
 

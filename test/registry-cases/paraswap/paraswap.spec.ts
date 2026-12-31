@@ -1,3 +1,4 @@
+import type { DisplayField } from "../../../src/types.js";
 /**
  * Tests for Paraswap AugustusSwapper v6.2 descriptor:
  * - swapOnAugustusRFQTryBatchFill: tuple array decoding + array index access
@@ -130,7 +131,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(result.fields).toHaveLength(4);
 
       // Field 0: Swap type — enum from data.[:1] = 82 = "Single swap"
-      const selectorField = result.fields[0];
+      const selectorField = result.fields[0] as DisplayField;
       assert(!isFieldGroup(selectorField));
       expect(selectorField.label).toBe("Swap type");
       expect(selectorField.value).toBe("Single swap");
@@ -142,7 +143,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(selectorField.warning).toBeUndefined();
 
       // Field 1: Maximum to Send — tokenPath from data.[292:324]
-      const sendField = result.fields[1];
+      const sendField = result.fields[1] as DisplayField;
       assert(!isFieldGroup(sendField));
       expect(sendField.label).toBe("Maximum to Send");
       expect(sendField.value).toBe("2000000000000 USDC");
@@ -154,7 +155,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(sendField.warning).toBeUndefined();
 
       // Field 2: Amount to Receive — tokenPath from data.[324:356]
-      const receiveField = result.fields[2];
+      const receiveField = result.fields[2] as DisplayField;
       assert(!isFieldGroup(receiveField));
       expect(receiveField.label).toBe("Amount to Receive");
       expect(receiveField.value).toBe("1.5 DAI");
@@ -168,7 +169,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(receiveField.warning).toBeUndefined();
 
       // Field 3: Beneficiary — from beneficiaryAndApproveFlag.[-20:]
-      const beneficiaryField = result.fields[3];
+      const beneficiaryField = result.fields[3] as DisplayField;
       assert(!isFieldGroup(beneficiaryField));
       expect(beneficiaryField.label).toBe("Beneficiary");
       expect(beneficiaryField.value).toBe("vitalik.eth");
@@ -260,7 +261,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(result.fields).toHaveLength(3);
 
       // Field 0: Amount to Send — tokenPath = orders.[0].order.takerAsset = USDC
-      const sendField = result.fields[0];
+      const sendField = result.fields[0] as DisplayField;
       assert(!isFieldGroup(sendField));
       expect(sendField.label).toBe("Amount to Send");
       expect(sendField.value).toBe("1 USDC");
@@ -272,7 +273,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(sendField.warning).toBeUndefined();
 
       // Field 1: Minimum to Receive — tokenPath = orders.[0].order.makerAsset = DAI
-      const receiveField = result.fields[1];
+      const receiveField = result.fields[1] as DisplayField;
       assert(!isFieldGroup(receiveField));
       expect(receiveField.label).toBe("Minimum to Receive");
       expect(receiveField.value).toBe("0.95 DAI");
@@ -286,7 +287,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(receiveField.warning).toBeUndefined();
 
       // Field 2: Beneficiary
-      const beneficiaryField = result.fields[2];
+      const beneficiaryField = result.fields[2] as DisplayField;
       assert(!isFieldGroup(beneficiaryField));
       expect(beneficiaryField.label).toBe("Beneficiary");
       expect(beneficiaryField.value).toBe("vitalik.eth");
@@ -372,7 +373,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(result.fields).toHaveLength(3);
 
       // Field 0: Amount to Send — tokenPath = orders.[0].order.takerAsset = CRV
-      const sendField = result.fields[0];
+      const sendField = result.fields[0] as DisplayField;
       assert(!isFieldGroup(sendField));
       expect(sendField.label).toBe("Amount to Send");
       expect(sendField.value).toBe("6781.622338330348265721 CRV");
@@ -384,7 +385,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(sendField.warning).toBeUndefined();
 
       // Field 1: Minimum to Receive — tokenPath = orders.[0].order.makerAsset = USDC
-      const receiveField = result.fields[1];
+      const receiveField = result.fields[1] as DisplayField;
       assert(!isFieldGroup(receiveField));
       expect(receiveField.label).toBe("Minimum to Receive");
       expect(receiveField.value).toBe("1550.108421 USDC");
@@ -399,7 +400,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
 
       // Field 2: Beneficiary — zero address matches senderAddress param,
       // so per ERC-7730 it is interpreted as the sender @.from
-      const beneficiaryField = result.fields[2];
+      const beneficiaryField = result.fields[2] as DisplayField;
       assert(!isFieldGroup(beneficiaryField));
       expect(beneficiaryField.label).toBe("Beneficiary");
       expect(beneficiaryField.value).toBe("Sender");
@@ -482,7 +483,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       // 1 unlabeled DisplayFieldGroup wrapping the curveV1Data struct fields
       expect(result.fields).toHaveLength(1);
 
-      const curveGroup = result.fields[0];
+      const curveGroup = result.fields[0] as DisplayField;
       assert(isFieldGroup(curveGroup));
       expect(curveGroup.label).toBeUndefined();
       expect(curveGroup.warning).toBeUndefined();
@@ -490,7 +491,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(curveGroup.fields).toHaveLength(3);
 
       // Child 0: Amount to Send — tokenPath = srcToken (USDC)
-      const sendField = curveGroup.fields[0];
+      const sendField = curveGroup.fields[0] as DisplayField;
       expect(sendField.label).toBe("Amount to Send");
       expect(sendField.value).toBe("1 USDC");
       expect(sendField.fieldType).toBe("uint");
@@ -501,7 +502,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(sendField.warning).toBeUndefined();
 
       // Child 1: Minimum to Receive — tokenPath = destToken (DAI)
-      const receiveField = curveGroup.fields[1];
+      const receiveField = curveGroup.fields[1] as DisplayField;
       expect(receiveField.label).toBe("Minimum to Receive");
       expect(receiveField.value).toBe("0.95 DAI");
       expect(receiveField.fieldType).toBe("uint");
@@ -514,7 +515,7 @@ describe("Paraswap AugustusSwapper v6.2", () => {
       expect(receiveField.warning).toBeUndefined();
 
       // Child 2: Beneficiary
-      const beneficiaryField = curveGroup.fields[2];
+      const beneficiaryField = curveGroup.fields[2] as DisplayField;
       expect(beneficiaryField.label).toBe("Beneficiary");
       expect(beneficiaryField.value).toBe("vitalik.eth");
       expect(beneficiaryField.fieldType).toBe("address");
