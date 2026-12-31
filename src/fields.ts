@@ -148,14 +148,27 @@ export function childContext(
   if (!engine) return base;
 
   const resolve = scopedResolvePath(engine.store, scope, engine.base);
+  const resolveSliced = buildSliceResolvePath(resolve);
+  const noArraySlice = (path: string) =>
+    invalidDescriptor(`A slice of an array is not supported: '${path}'`);
   const length = (path: string): number => {
+    if (parseByteSlice(path)) noArraySlice(path);
     const key = storeKey(path, scope, engine.store);
     return key === undefined ? 0 : arrayLength(engine.store, key);
   };
 
   return {
     ...base,
-    resolvePath: buildSliceResolvePath(resolve),
+    resolvePath: (path) => {
+      // The bytes of a sequence are in the store too, but a slice of it
+      // selects elements.
+      const sliced = parseByteSlice(path);
+      const key = sliced && storeKey(sliced.basePath, scope, engine.store);
+      if (key && engine.layouts.get(key)?.kind === "sequence") {
+        noArraySlice(path);
+      }
+      return resolveSliced(path);
+    },
     getArrayLength: length,
   };
 }

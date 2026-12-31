@@ -200,3 +200,43 @@ describe("object and sequence", () => {
     expect(rows(model).slice(-2)).toEqual(["  <Send>", `  To: ${B}`]);
   });
 });
+
+describe("paths into a bytes value", () => {
+  const SIG = "f(bytes c,bytes d,uint256[] list)";
+  const element = { type: "packed_uint", length: 2 };
+  const layout = {
+    path: "c",
+    visible: "never",
+    format: "customEncoding",
+    params: { type: "sequence", element },
+  };
+  const show = (path: string) =>
+    formatWith(
+      [
+        descriptor(CONTRACT, {
+          [SIG]: { fields: [layout, { path, label: "V", format: "raw" }] },
+        }),
+      ],
+      {
+        data: call(SIG, { c: "0x01020304", d: "0x01020304", list: [1n, 2n] }),
+      },
+    );
+
+  it.each([
+    ["c.[0]", "258"],
+    ["c.[-1]", "772"],
+    ["d.[0]", "1"],
+    ["d.[0:2]", "0x0102"],
+  ])("%s is %s", async (path, value) => {
+    expect(rows(await show(path))).toEqual([`V: ${value}`]);
+  });
+
+  it.each(["c.[0:1]", "c.[0:1].[]", "list.[0:1]", "list.[0:1].[]"])(
+    "rejects the array slice %s",
+    async (path) => {
+      const model = await show(path);
+      expect(codes(model)).toEqual(["INVALID_DESCRIPTOR"]);
+      expect(model.fields).toBeUndefined();
+    },
+  );
+});
