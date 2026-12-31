@@ -62,6 +62,11 @@ def switch(path, label, expression, cases, **rest):
             "switch": {"expression": expression, "cases": cases}, **rest}
 
 
+def abi(path, label, tuple_case):
+    (types, spec), = tuple_case.items()
+    return field(path, label, "abi", {"type": types, **spec})
+
+
 def fmt_case(f):
     """The `format` case equivalent to a field."""
     out = {"format": f["format"]}
@@ -455,9 +460,8 @@ write("v4-position-manager.json", "Uniswap", "v4 PositionManager",
           "modifyLiquidities(bytes unlockData,uint256 deadline)": {
               "intent": "Manage liquidity",
               "fields": [
-                  # A switch with only $default is how to abi.decode a `bytes`.
-                  switch("unlockData", "Actions", "unlockData.[31:32]", {
-                      "$default": actions_tuple("Uniswap v4", position_actions())}),
+                  abi("unlockData", "Actions",
+                      actions_tuple("Uniswap v4", position_actions())),
                   date("deadline", "Valid until"),
               ]},
           "multicall(bytes[] data)": {

@@ -113,8 +113,8 @@ export function validateLayout(node: DescriptorLayoutNode, depth = 0): void {
         names.add(entry.name);
         const schema = entrySchema(entry);
         validateLayout(schema, depth + 1);
-        if (entry.format === "customEncoding") {
-          invalidDescriptor(`Entry '${entry.name}' cannot use customEncoding`);
+        if (entry.format === "customEncoding" || entry.format === "abi") {
+          invalidDescriptor(`Entry '${entry.name}' cannot use ${entry.format}`);
         }
         if (isComplexNode(schema) && (entry.format || entry.params)) {
           invalidDescriptor(

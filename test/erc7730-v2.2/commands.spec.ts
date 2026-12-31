@@ -167,9 +167,7 @@ describe("v4 PositionManager actions", () => {
   const d = find("v4 PositionManager", "0xbd21");
   const SIG = "modifyLiquidities(bytes unlockData,uint256 deadline)";
   const fields = (d.display?.formats as any)[SIG].fields;
-  const actions =
-    fields[0].switch.cases.$default["(bytes actions,bytes[] params)"].fields[0]
-      .switch.cases;
+  const actions = fields[0].params.fields[0].switch.cases;
 
   it.each(Object.entries(actions).filter(([k]) => k !== "$default"))(
     "%s",

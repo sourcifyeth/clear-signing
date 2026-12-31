@@ -380,6 +380,51 @@ interface TupleCase {
   fields?: (DescriptorFieldFormat | DescriptorFieldGroup)[];
 }
 
+/** Decodes the bytes at `path` as `abi.decode` does and shows them. */
+async function renderTuple(
+  field: DescriptorFieldFormat,
+  path: string,
+  tupleKey: string,
+  { intent, fields }: TupleCase,
+  ctx: FieldContext,
+): Promise<Item[]> {
+  const parsed = parseFunctionSignatureKey(`_(${tupleKey})`);
+  const [input] = parsed?.inputs ?? [];
+  if (!input || parsed?.inputs.length !== 1) {
+    invalidDescriptor(`Bad tuple type '${tupleKey}'`);
+  }
+  const engine = engineOf(ctx);
+  const caseKey = `${requireKey(path, ctx)}~${engine.cases++}`;
+  const buffer = requireBytes(path, ctx);
+  try {
+    decodeArgumentList(
+      input.type === "tuple" ? (input.components ?? []) : [input],
+      buffer,
+      caseKey,
+      engine.store,
+      true,
+    );
+  } catch {
+    invalidForInput(`'${path}' does not decode as ${tupleKey}`);
+  }
+  const inner = childContext(ctx, {
+    ...ctx.scope,
+    local: caseKey,
+    tilde: caseKey,
+  });
+  const items = await processFields(fields ?? [], inner);
+  return [{ label: field.label, intent, fields: items }];
+}
+
+export async function renderAbi(
+  field: DescriptorFieldFormat,
+  ctx: FieldContext,
+): Promise<Item[]> {
+  const { type, ...spec } = (field.params ?? {}) as { type?: string };
+  if (!type?.startsWith("(")) invalidDescriptor("`abi` needs a tuple type");
+  return renderTuple(field, pathOf(field), type, spec as TupleCase, ctx);
+}
+
 export async function renderSwitch(
   field: DescriptorFieldFormat,
   ctx: FieldContext,
@@ -403,33 +448,13 @@ export async function renderSwitch(
 
   const tupleKey = Object.keys(found).find((k) => k.startsWith("("));
   if (tupleKey !== undefined) {
-    const parsed = parseFunctionSignatureKey(`_(${tupleKey})`);
-    const [input] = parsed?.inputs ?? [];
-    if (!input || parsed?.inputs.length !== 1) {
-      invalidDescriptor(`Bad tuple type '${tupleKey}'`);
-    }
-    const engine = engineOf(ctx);
-    const caseKey = `${requireKey(path, ctx)}~${engine.cases++}`;
-    const buffer = requireBytes(path, ctx);
-    try {
-      decodeArgumentList(
-        input.type === "tuple" ? (input.components ?? []) : [input],
-        buffer,
-        caseKey,
-        engine.store,
-        true,
-      );
-    } catch {
-      invalidForInput(`'${path}' does not decode as ${tupleKey}`);
-    }
-    const { intent, fields } = found[tupleKey] as TupleCase;
-    const inner = childContext(ctx, {
-      ...ctx.scope,
-      local: caseKey,
-      tilde: caseKey,
-    });
-    const items = await processFields(fields ?? [], inner);
-    return [{ label: field.label, intent, fields: items }];
+    return renderTuple(
+      field,
+      path,
+      tupleKey,
+      found[tupleKey] as TupleCase,
+      ctx,
+    );
   }
 
   if (found.format === "customEncoding") {
@@ -441,6 +466,10 @@ export async function renderSwitch(
     const items = await renderTree(tree, ctx);
     if (items.length === 0 || field.label === undefined) return items;
     return [{ label: field.label, fields: items }];
+  }
+
+  if (found.format === "abi") {
+    invalidDescriptor("A switch case uses a tuple type instead of `abi`");
   }
 
   if (typeof found.format === "string") {

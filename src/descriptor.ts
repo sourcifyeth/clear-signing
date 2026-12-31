@@ -279,6 +279,7 @@ export function fieldTypeForFormat(
       return "address";
     case "calldata":
     case "customEncoding":
+    case "abi":
     case "raw":
     default:
       return "bytes";

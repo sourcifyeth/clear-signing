@@ -60,6 +60,7 @@ import { renderField } from "./formatters.js";
 import { FormatError, invalidDescriptor, invalidForInput } from "./errors.js";
 import {
   predecode,
+  renderAbi,
   renderCustomEncoding,
   renderInteraction,
   renderSwitch,
@@ -70,6 +71,11 @@ import type { DecodedStore, Scope } from "./scope.js";
 import { scopedResolvePath, storeKey, arrayLength } from "./scope.js";
 import { hiddenDelegatecalls } from "./nested.js";
 import { applyMask, selectEntry } from "./switch.js";
+
+/** True for the formats that decode a value and show what is in it. */
+function decodes(format: unknown): boolean {
+  return format === "customEncoding" || format === "abi";
+}
 
 /** Callback to get the length of an array at a given container path. */
 export type GetArrayLength = (path: string) => number;
@@ -265,7 +271,7 @@ function needsScopedGroup(
       !isFieldGroup(field) &&
       (field.switch !== undefined ||
         field.interaction !== undefined ||
-        field.format === "customEncoding" ||
+        decodes(field.format) ||
         parallelArrays(field).length > 0),
   );
 }
@@ -316,7 +322,7 @@ function mustProcess(field: DescriptorFieldFormat): boolean {
   return (
     field.switch !== undefined ||
     field.interaction !== undefined ||
-    field.format === "customEncoding" ||
+    decodes(field.format) ||
     (field.format === "calldata" && field.params?.operation !== undefined)
   );
 }
@@ -417,7 +423,7 @@ export async function processSingleField(
       return { items: shownItems(items, true, ctx) };
     return { items: separate(shownItems(items, false, ctx), merged, ctx) };
   }
-  if (merged.switch || merged.format === "customEncoding") {
+  if (merged.switch || decodes(merged.format)) {
     // The rule compares the value before it is decoded.
     let hide = merged.visible === "never";
     if (typeof merged.visible === "object") {
@@ -435,7 +441,9 @@ export async function processSingleField(
     }
     const items = merged.switch
       ? await renderSwitch(merged, ctx)
-      : await renderCustomEncoding(merged, ctx, hide);
+      : merged.format === "abi"
+        ? await renderAbi(merged, ctx)
+        : await renderCustomEncoding(merged, ctx, hide);
     const shown = shownItems(items, hide, ctx);
     return { items: hide ? shown : separate(shown, merged, ctx) };
   }
@@ -873,7 +881,7 @@ function mapSwitchPaths(
           switch: mapSwitchPaths(inner as DescriptorSwitch, map),
         }),
         ...(params !== undefined &&
-          format !== "customEncoding" && {
+          !decodes(format) && {
             params: mapParamPaths(params, map),
           }),
       },
@@ -891,7 +899,7 @@ function mapFieldPaths(
   map: (path: string) => string,
 ): DescriptorFieldFormat {
   const result = { ...field };
-  if (field.params && field.format !== "customEncoding") {
+  if (field.params && !decodes(field.format)) {
     result.params = mapParamPaths(field.params, map);
   }
   if (field.switch) result.switch = mapSwitchPaths(field.switch, map);

@@ -26,7 +26,7 @@ src/
 ├── github-registry-index.ts    # In-memory index built from the GitHub registry file tree
 ├── filesystem.ts               # Separate entry point (/filesystem): Node-only filesystem resolver
 ├── layout.ts                   # ERC-7730 2.2.0: customEncoding decoding into the value store
-├── extended.ts                 # 2.2.0 field kinds: customEncoding, switch, interaction, operation
+├── extended.ts                 # 2.2.0 field kinds: customEncoding, abi, switch, interaction, operation
 ├── dispatch.ts                 # 2.2.0: top-level switch (command tables keyed by calldata)
 ├── switch.ts                   # Matching values against the keys of `cases`, maps and enums, `mask`
 ├── nested.ts                   # Nested calls: container values, delegatecall warnings

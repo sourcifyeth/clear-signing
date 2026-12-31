@@ -729,7 +729,8 @@ export type DescriptorFieldFormatType =
   | "tokenTicker"
   | "calldata"
   | "interoperableAddressName"
-  | "customEncoding";
+  | "customEncoding"
+  | "abi";
 
 /** A `customEncoding` layout node. */
 export type DescriptorLayoutNode =
