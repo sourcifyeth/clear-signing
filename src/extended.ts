@@ -20,11 +20,16 @@ import type {
   BytesSliceValue,
   ResolvePath,
 } from "./descriptor.js";
-import { isFieldGroup, resolvedToAddress } from "./descriptor.js";
+import {
+  isFieldGroup,
+  resolvedToAddress,
+  resolveMetadataValue,
+} from "./descriptor.js";
 import { FormatError, invalidDescriptor, invalidForInput } from "./errors.js";
 import type { FieldContext, Item } from "./fields.js";
 import {
   childContext,
+  parseByteSlice,
   processFields,
   processSingleField,
   resolveParamMapReferences,
@@ -536,6 +541,10 @@ export function resolveOperation(
 }
 
 function rawArgument(path: string, type: string, ctx: FieldContext): unknown {
+  // A constant is a literal: it has no type of its own.
+  if (path.startsWith("$.") && !parseByteSlice(path)) {
+    return resolveMetadataValue(ctx.metadata, path);
+  }
   const value = ctx.resolvePath(path);
   if (!value) {
     const length = ctx.getArrayLength(path);
@@ -546,6 +555,9 @@ function rawArgument(path: string, type: string, ctx: FieldContext): unknown {
     return Array.from({ length }, (_, i) =>
       rawArgument(`${path}.[${i}]`, type, ctx),
     );
+  }
+  if (value.type === "bytes-slice" && value.short) {
+    invalidForInput(`The value is too short for '${path}'`);
   }
   // These would encode, but the parameter does not take such a value.
   const base = type.replace(/\[.*/, "");
@@ -613,11 +625,21 @@ export async function renderInteraction(
   if (inputs?.length !== argSpecs.length) {
     invalidDescriptor(`args do not match '${signature}'`);
   }
-  const args = argSpecs.map((arg, i) =>
-    arg.path !== undefined
-      ? rawArgument(arg.path, inputs[i].type, ctx)
-      : arg.value,
-  );
+  const args = argSpecs.map((arg, i) => {
+    if (arg.path !== undefined) {
+      return rawArgument(arg.path, inputs[i].type, ctx);
+    }
+    const literal = resolveParamMapReferences(
+      {
+        params: { value: arg.value } as DescriptorFieldFormatParams,
+        label: field.label,
+      },
+      ctx.resolvePath,
+      ctx.metadata,
+    );
+    if ("warning" in literal) throwWarnings([literal.warning]);
+    return (literal.params as { value: unknown }).value;
+  });
   const data = encodeCall(signature, args);
   if (data === undefined) {
     invalidForInput(`Cannot encode '${signature}' from args`);

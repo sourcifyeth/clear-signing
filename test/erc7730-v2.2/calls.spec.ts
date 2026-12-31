@@ -333,7 +333,14 @@ describe("interaction arguments", () => {
     const interaction = { callee: A, signature: `g(${type})`, args: [arg] };
     const model = await formatWith(
       [
-        descriptor(CONTRACT, { [SIG]: { fields: [{ interaction }] } }),
+        descriptor(
+          CONTRACT,
+          { [SIG]: { fields: [{ interaction }] } },
+          {
+            constants: { nine: "9", dead: "0xdead" },
+            maps: { m: { $keyType: "uint256", values: { "300": "7" } } },
+          },
+        ),
         descriptor(A, {
           [`g(${type} v)`]: { fields: [{ path, label: "V", format: "raw" }] },
         }),
@@ -356,6 +363,11 @@ describe("interaction arguments", () => {
     ["string", { path: "s" }, "0x12"],
     ["uint256[]", { path: "list" }, "1,300"],
     ["uint256", { value: "0x09" }, "9"],
+    ["uint256", { path: "$.metadata.constants.nine" }, "9"],
+    ["string", { path: "$.metadata.constants.nine" }, "9"],
+    ["bytes", { path: "$.metadata.constants.dead" }, "0xdead"],
+    ["uint256", { value: { map: "$.metadata.maps.m", keyPath: "n" } }, "7"],
+    ["uint256", { path: "b.[-2:]" }, "258"],
     ["bool", { value: true }, "true"],
     ["uint256[]", { value: [1, "0x02"] }, "1,2"],
   ])("%s takes %j", async (type, arg, value) => {
@@ -372,6 +384,10 @@ describe("interaction arguments", () => {
     ["bytes", { path: "a" }],
     ["bytes20", { path: "a" }],
     ["uint256", { path: "b.[0:0]" }],
+    ["uint256", { path: "b.[20:23]" }],
+    ["uint256", { path: "b.[-23:]" }],
+    ["bytes", { path: "b.[20:23]" }],
+    ["uint256", { path: "$.metadata.constants.missing" }],
     ["uint256[3]", { path: "list" }],
     ["uint256", { value: 2 ** 53 }],
     ["string", { path: "b" }],
@@ -381,5 +397,10 @@ describe("interaction arguments", () => {
     ["bytes4", { value: "0x09" }],
   ])("%s does not take %j", async (type, arg) => {
     expect(await bind(type, arg)).toBe("INVALID_FOR_INPUT");
+  });
+
+  it("rejects a map value without a matching key", async () => {
+    const value = { map: "$.metadata.maps.m", keyPath: "w" };
+    expect(await bind("uint256", { value })).toBe("INVALID_DESCRIPTOR");
   });
 });

@@ -921,7 +921,13 @@ function mapFieldPaths(
     result.interaction = {
       ...mapParamPaths(rest as DescriptorFieldFormatParams, map),
       args: args?.map((arg) =>
-        arg.path === undefined ? arg : { ...arg, path: map(arg.path) },
+        arg.path !== undefined
+          ? { ...arg, path: map(arg.path) }
+          : isMapReference(arg.value)
+            ? {
+                value: { ...arg.value, keyPath: map(arg.value.keyPath) },
+              }
+            : arg,
       ),
     };
   }
@@ -1235,7 +1241,11 @@ export function buildSliceResolvePath(resolve: BaseResolvePath): ResolvePath {
     if (!baseValue) return undefined;
     const rawBytes = argumentValueToBytes(baseValue);
     const sliced = applyByteSlice(rawBytes, parsed.slice);
-    return { type: "bytes-slice", bytes: sliced } as BytesSliceValue;
+    const { start = 0, end = rawBytes.length } = parsed.slice;
+    const short = [start, end].some(
+      (at) => at > rawBytes.length || at < -rawBytes.length,
+    );
+    return { type: "bytes-slice", bytes: sliced, ...(short && { short }) };
   };
 }
 

@@ -108,7 +108,12 @@ export type ArgumentValue =
   // `fixed` marks a `bytesN` word, which cannot be indexed like `bytes`.
   | { type: "bytes"; bytes: Uint8Array; fixed?: boolean };
 
-export type BytesSliceValue = { type: "bytes-slice"; bytes: Uint8Array };
+export type BytesSliceValue = {
+  type: "bytes-slice";
+  bytes: Uint8Array;
+  /** The value has fewer bytes than the slice asks for. */
+  short?: boolean;
+};
 
 /**
  * Convert a raw JS value (a literal from a parsed descriptor, an EIP-712
