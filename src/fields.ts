@@ -321,6 +321,30 @@ function mustProcess(field: DescriptorFieldFormat): boolean {
   );
 }
 
+/**
+ * The separator of an array element, e.g. "Recipient {index}" → "Recipient 0".
+ * Wallets display it before the field.
+ */
+function separatorOf(
+  field: DescriptorFieldFormat,
+  step?: number,
+): string | undefined {
+  const index = field.path?.match(/\.\[(\d+)\]/)?.[1] ?? step?.toString();
+  return index && field.separator?.replace("{index}", index);
+}
+
+/** Puts the separator of a field that has several rows on the first one. */
+function separate(
+  items: Item[],
+  field: DescriptorFieldFormat,
+  ctx: FieldContext,
+): Item[] {
+  // An interaction needs no path, so its index can only come from the bundle.
+  const separator = separatorOf(field, ctx.scope.iteration?.index);
+  if (!separator || items.length === 0) return items;
+  return [{ ...items[0], separator }, ...items.slice(1)];
+}
+
 /** Drop a group whose rows are all hidden, unless it carries a warning. */
 function nonEmpty(group: DisplayFieldGroup): Item[] {
   return group.fields.length > 0 || group.warning ? [group] : [];
@@ -389,7 +413,9 @@ export async function processSingleField(
       );
     }
     const items = await renderInteraction(merged, ctx);
-    return { items: shownItems(items, merged.visible === "never", ctx) };
+    if (merged.visible === "never")
+      return { items: shownItems(items, true, ctx) };
+    return { items: separate(shownItems(items, false, ctx), merged, ctx) };
   }
   if (merged.switch || merged.format === "customEncoding") {
     // The rule compares the value before it is decoded.
@@ -410,7 +436,8 @@ export async function processSingleField(
     const items = merged.switch
       ? await renderSwitch(merged, ctx)
       : await renderCustomEncoding(merged, ctx, hide);
-    return { items: shownItems(items, hide, ctx) };
+    const shown = shownItems(items, hide, ctx);
+    return { items: hide ? shown : separate(shown, merged, ctx) };
   }
 
   if (merged.visible === "never" && !mustProcess(merged)) return { items: [] };
@@ -556,16 +583,8 @@ export async function processSingleField(
     rawAddress,
   } = renderResult;
 
-  // Resolve the separator for array elements (e.g. "Recipient {index}" →
-  // "Recipient 0"). Exposed on the DisplayField for wallets to display
-  // before the field; kept out of value and renderedValues.
-  let separator: string | undefined;
-  if (merged.separator && merged.path) {
-    const indexMatch = merged.path.match(/\.\[(\d+)\]/);
-    if (indexMatch) {
-      separator = merged.separator.replace("{index}", indexMatch[1]);
-    }
-  }
+  // Kept out of value and renderedValues.
+  const separator = separatorOf(merged);
 
   const displayField: DisplayField = {
     label: merged.label ?? "Hidden call",

@@ -233,6 +233,8 @@ export interface DisplayFieldGroup {
   label?: string;
   /** Intent of the matched `switch` case. */
   intent?: string;
+  /** As in {@link DisplayField}: shown before the group. */
+  separator?: string;
   fields: (DisplayField | DisplayFieldGroup)[];
   warning?: Warning;
 }

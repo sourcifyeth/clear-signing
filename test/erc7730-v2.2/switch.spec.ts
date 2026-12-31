@@ -346,6 +346,7 @@ describe("iteration", () => {
       },
     },
   );
+  const WHO = [{ path: "who", label: "Who", format: "addressName" }];
   // Enum keys for integers are decimal in existing descriptors and hex in the
   // spec examples: both must resolve.
   const who = [abi("address who", { who: A }), abi("address who", { who: B })];
@@ -366,6 +367,69 @@ describe("iteration", () => {
     expect(rows(model).join("\n")).toMatch(
       /Allow revert: yes[\s\S]*Who: 0x2222/,
     );
+  });
+
+  it.each([
+    [
+      "switch",
+      {
+        path: "inputs.[]",
+        switch: {
+          expression: "commands.[]",
+          cases: {
+            "0x00": { "(address who)": { intent: "Pay", fields: WHO } },
+            $default: { label: "Other" },
+          },
+        },
+      },
+    ],
+    [
+      "interaction",
+      {
+        interaction: {
+          callee: CONTRACT,
+          signature: "ping(address)",
+          args: [{ path: "inputs.[].[12:32]" }],
+        },
+      },
+    ],
+    [
+      "customEncoding",
+      {
+        path: "inputs.[]",
+        format: "customEncoding",
+        params: {
+          type: "object",
+          entries: [
+            {
+              name: "who",
+              label: "Who",
+              format: "addressName",
+              schema: { type: "packed_address", length: 32 },
+            },
+          ],
+        },
+      },
+    ],
+  ])("puts a separator before each %s", async (_, field) => {
+    const step = { label: "Step", separator: "Step {index}", ...field };
+    const input = { path: "inputs.[]", label: "Input", format: "raw" };
+    const d = descriptor(CONTRACT, {
+      [SIG2]: {
+        intent: "Run",
+        fields: [
+          { iteration: "bundled", label: "Steps", fields: [step, input] },
+        ],
+      },
+      "ping(address who)": { intent: "Ping", fields: WHO },
+    });
+    const model = await formatWith([d], {
+      data: call(SIG2, { commands: "0x0080", inputs: who }),
+    });
+    expect(model.warnings).toBeUndefined();
+    const out = rows(model);
+    expect(out.slice(0, 2)).toEqual(["[Steps]", "  -- Step 0"]);
+    expect(out.filter((r) => r.includes("--"))).toHaveLength(2);
   });
 
   it("rejects bundled arrays of different lengths", async () => {
