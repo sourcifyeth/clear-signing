@@ -170,6 +170,22 @@ describe("interaction", () => {
   });
 });
 
+describe("$fallback for short calldata", () => {
+  const d = descriptor(CONTRACT, {
+    $fallback: { intent: "Fallback", fields: [] },
+  });
+
+  it.each(["0x01", "0x010203"])("describes %s", async (data) => {
+    expect((await formatWith([d], { data })).intent).toBe("Fallback");
+  });
+
+  it("does not describe a call without calldata", async () => {
+    const model = await formatWith([d], { data: "0x" });
+    expect(model.intent).toBeUndefined();
+    expect(codes(model)).toEqual(["CALLDATA_TOO_SHORT"]);
+  });
+});
+
 describe("$fallback", () => {
   const d = descriptor(CONTRACT, {
     $fallback: {

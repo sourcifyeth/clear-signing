@@ -64,8 +64,9 @@ export async function formatCalldata(
     parsed.warning.code === "CALLDATA_TOO_SHORT" &&
     fallback
   ) {
+    // Empty calldata can reach a separate `receive` function instead.
     const calldata = hexToBytes(tx.data);
-    parsed = { calldata, selector: calldata };
+    if (calldata.length > 0) parsed = { calldata, selector: calldata };
   }
   if ("warning" in parsed) {
     return { warnings: [parsed.warning] };
