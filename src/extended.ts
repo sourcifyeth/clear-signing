@@ -534,7 +534,7 @@ export function resolveOperation(
   return result;
 }
 
-function rawArgument(path: string, ctx: FieldContext): unknown {
+function rawArgument(path: string, type: string, ctx: FieldContext): unknown {
   const value = ctx.resolvePath(path);
   if (!value) {
     const length = ctx.getArrayLength(path);
@@ -542,7 +542,17 @@ function rawArgument(path: string, ctx: FieldContext): unknown {
     if (length === 0 && !arrayLengths.has(requireKey(path, ctx))) {
       invalidForInput(`Path '${path}' does not exist`);
     }
-    return Array.from({ length }, (_, i) => rawArgument(`${path}.[${i}]`, ctx));
+    return Array.from({ length }, (_, i) =>
+      rawArgument(`${path}.[${i}]`, type, ctx),
+    );
+  }
+  // These would encode, but the parameter does not take such a value.
+  const base = type.replace(/\[.*/, "");
+  if (
+    (value.type === "string") !== (base === "string") ||
+    (value.type === "address" && /^(u?int|bytes)\d*$/.test(base))
+  ) {
+    invalidForInput(`'${path}' cannot be used as ${type}`);
   }
   switch (value.type) {
     case "uint":
@@ -597,12 +607,18 @@ export async function renderInteraction(
     (spec.calleePath
       ? toAddress(requireValue(spec.calleePath, ctx))
       : invalidDescriptor("interaction needs callee or calleePath"));
-  const args = argSpecs.map((arg) =>
-    arg.path !== undefined ? rawArgument(arg.path, ctx) : arg.value,
+  const inputs = parseFunctionSignatureKey(signature)?.inputs;
+  if (inputs?.length !== argSpecs.length) {
+    invalidDescriptor(`args do not match '${signature}'`);
+  }
+  const args = argSpecs.map((arg, i) =>
+    arg.path !== undefined
+      ? rawArgument(arg.path, inputs[i].type, ctx)
+      : arg.value,
   );
   const data = encodeCall(signature, args);
   if (data === undefined) {
-    invalidDescriptor(`Cannot encode '${signature}' from args`);
+    invalidForInput(`Cannot encode '${signature}' from args`);
   }
 
   const atPath =

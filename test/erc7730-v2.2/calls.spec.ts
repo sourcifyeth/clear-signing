@@ -299,3 +299,70 @@ describe("operation over an entry shown as an enum", () => {
     expect(rows(model)).toContain("  <DELEGATECALL>");
   });
 });
+
+describe("interaction arguments", () => {
+  const SIG =
+    "f(bytes b,uint256 n,bytes32 w,address a,string s,uint256[] list)";
+  const data = call(SIG, {
+    b: B + "0102",
+    n: 300n,
+    w: "0x" + "00".repeat(31) + "07",
+    a: B,
+    s: "0x12",
+    list: [1n, 300n],
+  });
+  const bind = async (type: string, arg: unknown) => {
+    const path = type.endsWith("[]") ? "v.[]" : "v";
+    const interaction = { callee: A, signature: `g(${type})`, args: [arg] };
+    const model = await formatWith(
+      [
+        descriptor(CONTRACT, { [SIG]: { fields: [{ interaction }] } }),
+        descriptor(A, {
+          [`g(${type} v)`]: { fields: [{ path, label: "V", format: "raw" }] },
+        }),
+      ],
+      { data },
+    );
+    const shown = rows(model).filter((row) => row.includes("V: "));
+    return codes(model)[0] ?? shown.map((row) => row.split("V: ")[1]).join();
+  };
+
+  it.each([
+    ["uint256", { path: "n" }, "300"],
+    ["uint8", { path: "n.[31:32]" }, "44"],
+    ["uint256", { path: "b.[20:22]" }, "258"],
+    ["uint256", { path: "w" }, "7"],
+    ["address", { path: "b.[0:20]" }, B],
+    ["bytes2", { path: "b.[-2:]" }, "0x0102"],
+    ["bytes32", { path: "n.[0:32]" }, "0x" + "012c".padStart(64, "0")],
+    ["bytes", { path: "w" }, "0x" + "07".padStart(64, "0")],
+    ["string", { path: "s" }, "0x12"],
+    ["uint256[]", { path: "list" }, "1,300"],
+    ["uint256", { value: "0x09" }, "9"],
+    ["bool", { value: true }, "true"],
+    ["uint256[]", { value: [1, "0x02"] }, "1,2"],
+  ])("%s takes %j", async (type, arg, value) => {
+    expect(await bind(type, arg)).toBe(value);
+  });
+
+  it.each([
+    ["uint8", { path: "n" }],
+    ["uint8[]", { path: "list" }],
+    ["bytes32", { path: "b.[-2:]" }],
+    ["bytes32", { path: "n" }],
+    ["address", { path: "n" }],
+    ["uint256", { path: "a" }],
+    ["bytes", { path: "a" }],
+    ["bytes20", { path: "a" }],
+    ["uint256", { path: "b.[0:0]" }],
+    ["uint256[3]", { path: "list" }],
+    ["uint256", { value: 2 ** 53 }],
+    ["string", { path: "b" }],
+    ["bytes", { path: "s" }],
+    ["uint256", { path: "s" }],
+    ["bool", { value: 1 }],
+    ["bytes4", { value: "0x09" }],
+  ])("%s does not take %j", async (type, arg) => {
+    expect(await bind(type, arg)).toBe("INVALID_FOR_INPUT");
+  });
+});
